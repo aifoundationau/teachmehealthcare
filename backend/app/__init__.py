@@ -1,1 +1,0 @@
-# TeachMeHealth Backend App
