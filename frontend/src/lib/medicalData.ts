@@ -10,9 +10,11 @@ export interface Annotation {
   color?: string;
 }
 
-export const IMGBB_API_KEY = "89dbf8bab69adf99de2c727bd9de3e37";
-export const IMGBB_UPLOAD_URL = "https://api.imgbb.com/1/upload";
-export const IMGBB_ALBUM_URL = "https://ibb.co/album/TKRnX5";
+export const IMGBB_API_KEY = process.env.NEXT_PUBLIC_IMGBB_API_KEY ?? "";
+export const IMGBB_UPLOAD_URL =
+  process.env.NEXT_PUBLIC_IMGBB_UPLOAD_URL || "https://api.imgbb.com/1/upload";
+export const IMGBB_ALBUM_URL =
+  process.env.NEXT_PUBLIC_IMGBB_ALBUM_URL || "https://ibb.co/album/mr3tm6";
 
 export interface CaseroomMessage {
   id: string;
@@ -32,6 +34,8 @@ export interface RegionalNewsArticle {
   date: string;
   source: string;
   region: string;
+  url?: string;
+  matchedTerms?: string[];
 }
 
 export interface AcademicArticle {
@@ -168,7 +172,8 @@ export const INITIAL_MEDICAL_SCANS: MedicalScanItem[] = [
         fullContent: "HOSPITAL ALERT & CLINICAL EPIDEMIOLOGY: Queensland regional health services and metropolitan facilities across Brisbane and Gold Coast have issued a public health advisory regarding a 34% increase in respiratory presentations with atypical bacterial and viral pneumonia. Medical educators emphasize early radiological identification and point-of-care lung ultrasound in remote community clinics where tertiary radiology transfer times exceed 6 hours.",
         date: "October 14, 2026",
         source: "Queensland Health Clinical Dispatch",
-        region: "Gold Coast / Brisbane, QLD"
+        region: "Gold Coast / Brisbane, QLD",
+        url: "https://www.health.qld.gov.au/newsroom"
       },
       {
         id: "news-2",
@@ -177,7 +182,8 @@ export const INITIAL_MEDICAL_SCANS: MedicalScanItem[] = [
         fullContent: "REGIONAL MEDICAL CONFERENCE: The Royal Australian and New Zealand College of Radiologists (RANZCR) Queensland branch announced a dedicated clinical symposium on AI-assisted diagnostic workflows for remote health outposts. The program focuses on bridging radiology interpretation gaps for healthcare interns stationed in rural and indigenous health clinics across regional Queensland and Northern Territory.",
         date: "October 11, 2026",
         source: "Australasian Medical Herald",
-        region: "Brisbane Metro & Regional QLD"
+        region: "Brisbane Metro & Regional QLD",
+        url: "https://www.ranzcr.com/"
       }
     ],
     academic: [
@@ -269,7 +275,8 @@ export const INITIAL_MEDICAL_SCANS: MedicalScanItem[] = [
         fullContent: "CLINICAL GUIDELINES: Two-view chest radiography remains the gold standard in diagnostic triage across regional hospital emergency departments. Studies indicate up to 15% of lower lobe consolidations are obscured on single frontal radiographs.",
         date: "October 13, 2026",
         source: "Queensland Medical Directorate",
-        region: "Brisbane / Gold Coast, QLD"
+        region: "Brisbane / Gold Coast, QLD",
+        url: "https://www.health.qld.gov.au/clinical-practice"
       }
     ],
     academic: [
@@ -369,7 +376,8 @@ export const INITIAL_MEDICAL_SCANS: MedicalScanItem[] = [
         fullContent: "TELEMEDICINE SUCCESS: Regional clinics in Mt Isa, Longreach, and Cape York report a 42% decrease in unnecessary emergency medical evacuations since implementing high-bandwidth tele-CT linkages with Gold Coast and Brisbane University Teaching Hospitals.",
         date: "October 12, 2026",
         source: "Rural Health Australasia",
-        region: "Regional Queensland Health"
+        region: "Regional Queensland Health",
+        url: "https://www.health.qld.gov.au/newsroom"
       }
     ],
     academic: [
@@ -468,7 +476,8 @@ export const INITIAL_MEDICAL_SCANS: MedicalScanItem[] = [
         fullContent: "EQUIPMENT & EDUCATION ROLLOUT: Handheld smartphone-connected ultrasound probes have been distributed to 65 remote multi-purpose health services across Far North Queensland, empowering generalist clinicians to evaluate acute respiratory failure instantly.",
         date: "October 10, 2026",
         source: "Australian Journal of Rural Health",
-        region: "Far North & Outback Queensland"
+        region: "Far North & Outback Queensland",
+        url: "https://www.flyingdoctor.org.au/news/"
       }
     ],
     academic: [
@@ -569,7 +578,8 @@ export const INITIAL_MEDICAL_SCANS: MedicalScanItem[] = [
         fullContent: "STROKE NETWORK MILESTONE: The Queensland Telestroke Network has treated its 2,000th patient using cloud DICOM imaging and real-time video consultations, delivering intravenous tenecteplase within the golden hour in regional facilities.",
         date: "October 08, 2026",
         source: "Queensland Health Newsroom",
-        region: "Statewide Queensland"
+        region: "Statewide Queensland",
+        url: "https://www.health.qld.gov.au/newsroom"
       }
     ],
     academic: [

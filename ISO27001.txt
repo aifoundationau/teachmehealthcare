@@ -1,0 +1,153 @@
+================================================================================
+ISO/IEC 27001:2022 (+ AMENDMENT 1:2024) INFORMATION SECURITY COMPLIANCE LEDGER
+================================================================================
+Application: TeachMeHealthcare (healthlms)
+Root Path: Y:\Antigravity Projects\teach-me-health
+Last Updated: 2026-11-27T20:30:00+10:00
+Scope: Whole-Application Information Security Management System (ISMS)
+
+================================================================================
+1. FEATURE-BY-FEATURE COMPLIANCE & STATEMENT OF APPLICABILITY (SoA)
+================================================================================
+
+--------------------------------------------------------------------------------
+FEATURE 1: Authentication, RBAC & User Identity
+Evidence:
+  - frontend/src/server/auth.ts (Firebase JWT RS256 verification via jose)
+  - frontend/src/app/api/auth/supporter-register/route.ts
+  - frontend/src/app/api/auth/me/route.ts
+  - frontend/src/app/api/admin/roles/route.ts
+  - frontend/src/app/api/admin/superadmins/route.ts
+  - frontend/src/lib/rbac.ts
+Meets Criteria:
+  - A.5.15-A.5.18 (Access Control & Identity): Server verifies Firebase ID tokens
+    cryptographically against Google JWKS; client-supplied role flags are ignored
+    on registration; SuperAdmin-only role mutations enforced server-side.
+  - A.8.2-A.8.5 (Privileged Access & Auth): Zero trust in unverified email tokens
+    (returns HTTP 403); email verification checked before account linking.
+  - A.8.25-A.8.32 (Input Validation): Zod schemas reject invalid phone numbers (422)
+    and enforce strict lengths on profile fields.
+Not Affected:
+  - A.7 Physical (A.7.1-A.7.14): Inherited from Vercel/Firebase/Neon cloud hosting;
+    no on-premise physical servers managed in application code.
+  - Clause 4.1/4.2 Climate Change (Amd 1:2024): Lightweight stateless JWT checks
+    introduce negligible compute/energy overhead.
+
+--------------------------------------------------------------------------------
+FEATURE 2: Medical Imaging Upload, De-Identification & Diagnostic Viewer
+Evidence:
+  - frontend/src/app/api/images/route.ts
+  - frontend/src/app/api/images/[imageId]/route.ts
+  - frontend/src/app/api/images/[imageId]/annotations/route.ts
+  - frontend/src/server/imgbb.ts (stripImageMetadata via sharp, upload via env.imgbbUploadUrl)
+  - frontend/src/server/env.ts (imgbbApiKey, imgbbUploadUrl, imgbbAlbumUrl)
+  - frontend/src/lib/imgbb.ts & frontend/src/lib/medicalData.ts (env-backed NEXT_PUBLIC_IMGBB_*)
+  - frontend/src/components/DiagnosticViewer.tsx
+  - frontend/src/components/UploadScanModal.tsx
+  - frontend/src/app/privacy/page.tsx & frontend/src/app/terms/page.tsx
+Meets Criteria:
+  - A.5.31-A.5.34 (Privacy & APP 1 / APP 5 Transparency): Mandatory EXIF/metadata
+    stripping via stripImageMetadata() prior to external upload; ImgBB hosting
+    (https://api.imgbb.com/1/upload, album https://ibb.co/album/mr3tm6) is kept
+    silent in the upload UI and explicitly disclosed in /privacy and /terms#privacy.
+  - A.8.26 (Application Security Requirements): Max upload size enforced (env.maxUploadMb),
+    MIME/image validation rejects non-image payloads (400), parameterized Drizzle ORM
+    queries prevent SQL injection.
+  - A.5.19-A.5.23 & A.8.9 (Supplier Security & Secrets): ImgBB credentials removed
+    from hardcoded client source files and moved to .env / .env.local.
+Not Affected:
+  - A.8.24 Cryptography (at-rest key rotation): Managed by PostgreSQL/Neon & ImgBB
+    infrastructure; application transmits strictly over HTTPS/TLS.
+
+--------------------------------------------------------------------------------
+FEATURE 3: Supporter Billing, AUD Pricing & SuperAdmin Messaging
+Evidence:
+  - frontend/src/app/api/supporter/create-checkout-session/route.ts
+  - frontend/src/app/api/pricing/route.ts
+  - frontend/src/app/api/admin/pricing/route.ts
+  - frontend/src/app/api/admin/pricing/items/route.ts
+  - frontend/src/app/api/messages/superadmin/route.ts
+  - frontend/src/app/api/admin/messages/route.ts
+  - frontend/src/lib/money.ts
+Meets Criteria:
+  - A.5.31-A.5.36 (Legal/PCI Compliance): PCI DSS SAQ A via Stripe Hosted Checkout;
+    zero PAN/CVV handled by application servers; whole-dollar AUD enforcement.
+  - A.5.15 (Access Control): Only SuperAdmin role can mutate pricing settings,
+    priced items, or resolve inbox messages; senders only view own messages.
+  - A.8.15 (Logging & Rate Limiting): claimRateLimit() prevents message spam (429).
+Not Affected:
+  - A.8.11 Data Masking (PAN masking): Not affected because card data never enters
+    application servers or logs.
+
+--------------------------------------------------------------------------------
+FEATURE 4: Collaborative Classroom Medical Definition, Regional News &
+           Worldwide Academic Intelligence Agent (NEW)
+Evidence:
+  - skills/medical-classroom-intelligence-agent/SKILL.md
+  - frontend/src/server/classroomAgent.ts
+  - frontend/src/app/api/ai/classroom-agent/route.ts
+  - frontend/src/lib/classroomAgentTypes.ts
+  - frontend/src/components/CollaborativeCaseroom.tsx
+  - frontend/src/components/LocalizedRegionalNews.tsx
+  - frontend/src/components/AcademicResearch.tsx
+  - frontend/src/app/page.tsx
+Meets Criteria:
+  - A.5.19-A.5.23 (Supplier & Cloud Security): External sources restricted to
+    read-only public HTTPS endpoints (Google News RSS, NCBI PubMed E-Utilities,
+    Google Scholar, Google Gemini API) with strict 4s-10s AbortSignal timeouts.
+  - A.5.34 (Privacy & PII Minimization): Only coarse geolocation (suburb, state,
+    country) is passed for Local Regional News matching; user coordinates and
+    classroom messages are not persisted to database tables; geolocation is
+    strictly excluded from worldwide academic queries.
+  - A.8.9 & A.8.24 (Configuration & Secrets): GEMINI_API_KEY read strictly from
+    server-side process.env in frontend/src/server/env.ts; .env* and
+    safetyprotocols.txt locked in .gitignore; zero hardcoded keys.
+  - A.8.11-A.8.12 (Leakage Prevention): Server errors sanitized via route() wrapper
+    in frontend/src/server/http.ts; external XML/HTML decoded and tag-stripped.
+  - A.8.25-A.8.32 (Input Validation): classroomAgentRequestSchema enforces Zod
+    .strict() (additionalProperties: false), bounded arrays (1..50), string lengths,
+    and enum whitelists; idempotency caching via x-idempotency-key header.
+Not Affected:
+  - A.5.15-A.5.18 (Database Row Ownership): Classroom intelligence operates on
+    non-PII educational case discussions and public literature without mutating
+    user or billing records.
+  - A.7 Physical (A.7.1-A.7.14): Cloud-hosted serverless execution; physical
+    security inherited from Vercel/cloud providers.
+  - Clause 4.1/4.2 Climate Change (Amd 1:2024): Uses low-cost Flash-tier model
+    (gemini-3.5-flash) with deterministic lexicon primary matching and 5-minute
+    in-memory TTL caching to minimize redundant inference calls.
+
+================================================================================
+2. HUMAN / ORGANIZATIONAL GOVERNANCE ACTIONS REQUIRED
+================================================================================
+- Maintain signed Data Processing Agreements (DPAs) with Google (Firebase/Gemini),
+  Stripe, and database hosting provider (Neon/Vercel).
+- Rotate GEMINI_API_KEY, STRIPE_SECRET_KEY, and IMGBB_API_KEY periodically in
+  Vercel production environment settings.
+- Conduct periodic security review of Firebase rules and SuperAdmin allowlists.
+
+================================================================================
+3. CHRONOLOGICAL AUDIT & DEVELOPMENT LOG
+================================================================================
+- 2026-11-27: Baseline whole-app ISO/IEC 27001:2022 ledger created. Verified
+  .gitignore covers .env* and safetyprotocols.txt. Added Feature 4
+  (medical-classroom-intelligence-agent) with Zod .strict() validation,
+  deterministic fallbacks, and zero secret exposure.
+- 2026-11-27 (Update 2): Updated ImgBB configuration to album
+  https://ibb.co/album/mr3tm6 via https://api.imgbb.com/1/upload, removed
+  hardcoded IMGBB_API_KEY literals from frontend/src/lib/imgbb.ts and
+  frontend/src/lib/medicalData.ts, kept upload UI silent, and added Privacy
+  Policy disclosures at frontend/src/app/privacy/page.tsx and
+  frontend/src/app/terms/page.tsx (#privacy).
+- 2026-11-27 (Update 3): Enforced mandatory external https:// source links on all
+  Local Regional News articles (classroomAgent.ts, medicalData.ts,
+  LocalizedRegionalNews.tsx) with rel="noopener noreferrer" tabnabbing protection.
+- 2026-11-27 (Update 4): Expanded IMAGING_MODALITIES catalog in
+  frontend/src/lib/imagingModalities.ts to 258 medical imaging modalities and
+  exposed the complete catalog in UploadScanModal.tsx and RelatedScansPanel.tsx
+  (static client-side catalog; no new PII or external endpoints).
+- 2026-11-27 (Update 5): Expanded BODY_REGIONS_CATALOG in
+  frontend/src/lib/bodyRegions.ts to 325 anatomical body regions and added
+  POST /api/ai/scan-intake (frontend/src/server/scanIntakeAgent.ts) with sharp
+  image format validation, size caps, and zero persistence prior to user upload
+  confirmation.

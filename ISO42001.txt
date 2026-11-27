@@ -1,0 +1,117 @@
+================================================================================
+ISO/IEC 42001:2023 (+ ISO/IEC 42005:2025) AI MANAGEMENT SYSTEM COMPLIANCE LEDGER
+================================================================================
+Application: TeachMeHealthcare (healthlms)
+Root Path: Y:\Antigravity Projects\teach-me-health
+Last Updated: 2026-11-27T20:30:00+10:00
+Role Classification: AI Deployer / Producer (Integrating Google Gemini & RAG)
+
+================================================================================
+1. AI FEATURE INVENTORY & COMPLIANCE MAPPING
+================================================================================
+
+--------------------------------------------------------------------------------
+AI FEATURE 1: Diagnostic Image Analysis, RAG Embeddings & Medical Q&A
+Evidence:
+  - frontend/src/server/ai.ts (analyzeImage, embed, answerQuestion, withDisclaimer)
+  - frontend/src/app/api/ai/analyze/[imageId]/route.ts
+  - frontend/src/app/api/ai/ask/route.ts
+  - frontend/src/app/api/search/route.ts
+  - frontend/src/server/env.ts (gemini-3.5-flash, gemini-embedding-2)
+Meets Criteria:
+  - A.4 (Resources): Exact models inventoried (gemini-3.5-flash, gemini-embedding-2,
+    768-dimension HNSW pgvector index).
+  - A.6 (Life Cycle): System prompts prohibit definitive medical diagnosis;
+    withDisclaimer() appends mandatory TGA/educational safety notice to every output;
+    explicit timeouts (15s-45s) prevent stalled requests.
+  - A.8 (Transparency): Educational disclaimer rendered with AI outputs.
+Not Affected:
+  - A.7 (Training Data Curation): Application uses pre-trained vendor foundation
+    models via API without fine-tuning on patient PHI.
+
+--------------------------------------------------------------------------------
+AI FEATURE 2: Collaborative Classroom Medical Definition, Local Regional News &
+              Worldwide Academic Research Agent (NEW)
+Evidence:
+  - skills/medical-classroom-intelligence-agent/SKILL.md
+  - frontend/src/server/classroomAgent.ts
+  - frontend/src/app/api/ai/classroom-agent/route.ts
+  - frontend/src/lib/classroomAgentTypes.ts
+  - frontend/src/components/CollaborativeCaseroom.tsx
+  - frontend/src/components/LocalizedRegionalNews.tsx
+  - frontend/src/components/AcademicResearch.tsx
+Meets Criteria:
+  - A.2 & A.3 (Policies & Ownership): Platform owner oversees medical lexicon and
+    academic query rules; strictly scoped as an educational training aid.
+  - A.4 (Resources for AI Systems): Supports multi-model MCP operation across
+    gemini-3.5-flash (default), gemini-3.5-flash-lite, claude-haiku-4.5,
+    gpt-6-luna, and gemini-3.8-flash, backed by deterministic CLINICAL_DEFINITION_LEXICON,
+    NCBI PubMed E-Utilities, Google Scholar, and Google News RSS.
+  - A.5 (AI System Impact Assessment - ISO/IEC 42005:2025):
+    * Individual Impact: Mitigates hallucinated definitions by anchoring primary
+      terms to verified NCBI StatPearls/Fleischner/WHO/RANZCR sources with direct
+      sourceUrl links for clinician verification.
+    * Group / Bias Impact: Explicitly isolates AcademicResearch from geolocation
+      (suburb/state/country never sent to PubMed/Scholar) so rural, remote, and
+      international learners receive identical top-tier global peer-reviewed evidence,
+      while Local Regional News surfaces health advisories closest to the user.
+    * Societal Impact: Mandatory educational disclaimer included on agent payload;
+      never replaces clinical judgment or patient examination.
+  - A.6 (AI System Life Cycle): Strict Zod schema validation (.strict()), strict
+    JSON output parsing for optional Gemini reasoning pass, 10s model timeout, and
+    deterministic fallback (lexicon + curated PubMed + localized regional bulletins)
+    on API failure or missing credentials.
+  - A.7 (Data for AI Systems): Transcripts are sanitized and bounded (max 20
+    messages sent from client, max 50 accepted on server); zero patient PHI
+    transmitted to external AI APIs.
+  - A.8 (Information for Interested Parties): UI clearly labels "AI Picked-Up
+    Medical Definitions" with source citations, "Closest to your geolocation" on
+    Local Regional News, and "Worldwide Best Sources (Not Geolocation-Bound)" on
+    Academic Research Articles.
+  - A.9 (Use of AI Systems): Input bounds (max 2000 chars/message), x-idempotency-key
+    deduplication (30s TTL), and 5-minute TTL caching prevent runaway token spend.
+  - A.10 (Third-Party Relationships): Google Gemini API, NCBI E-Utilities, and
+    Google News RSS boundaries documented in data-contracts.md Domain 8.
+Not Affected:
+  - A.6.2.6 (Continuous Model Re-training): Application does not fine-tune or
+    re-train foundation models on classroom messages.
+
+--------------------------------------------------------------------------------
+NON-AI FEATURES (EXPLICIT NOT AFFECTED JUSTIFICATION)
+- Authentication & RBAC (auth.ts, rbac.ts): Deterministic cryptographic JWT &
+  role checks; Not AI-Affected.
+- Supporter Billing & Pricing (money.ts, Stripe Checkout): Deterministic integer
+  calculations and hosted checkout; Not AI-Affected.
+- Geolocation Settings & Weather (geoSettings.ts, weather.ts): Direct Nominatim
+  & Open-Meteo API lookups; Not AI-Affected.
+
+================================================================================
+2. HUMAN / ORGANIZATIONAL GOVERNANCE ACTIONS REQUIRED
+================================================================================
+- Clinical educators should periodically review CLINICAL_DEFINITION_LEXICON in
+  frontend/src/server/classroomAgent.ts to align with latest RANZCR/WHO updates.
+- Confirm vendor AI data-retention / zero-training posture in Google Cloud / AI
+  Studio account settings.
+
+================================================================================
+3. CHRONOLOGICAL AUDIT & DEVELOPMENT LOG
+================================================================================
+- 2026-11-27: Initial whole-app ISO/IEC 42001:2023 ledger created covering Vision/RAG
+  and the new Collaborative Classroom Medical Intelligence Agent. Verified schema
+  enforcement, geolocation separation between Local Regional News and Worldwide
+  Academic Research, and deterministic fallbacks.
+- 2026-11-27 (Update 2): Updated ImgBB hosting references to album
+  https://ibb.co/album/mr3tm6 (Not AI-Affected for upload hosting; AI Vision
+  downloadHostedImage() continues to validate HTTPS ImgBB URLs) and added
+  /privacy policy disclosure covering AI educational scope and image storage.
+- 2026-11-27 (Update 3): Required every Local Regional News item generated or
+  curated by the Classroom Intelligence Agent to carry an external https://
+  source link so learners can trace and verify regional news directly.
+- 2026-11-27 (Update 4): Expanded IMAGING_MODALITIES catalog to 258 medical
+  imaging modalities (deterministic taxonomy; Not AI-Affected).
+- 2026-11-27 (Update 5): Added physician-scan-intake-agent
+  (skills/physician-scan-intake-agent/SKILL.md, scanIntakeAgent.ts,
+  /api/ai/scan-intake, UploadScanModal.tsx) enforcing ISO/IEC 42001 A.6
+  human-in-the-loop (HITL) clinician review/edit of the AI Physician draft
+  description prior to upload confirmation, strict Zod .strict() validation,
+  and deterministic fallback. Expanded BODY_REGIONS_CATALOG to 325 items.

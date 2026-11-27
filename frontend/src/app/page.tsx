@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import Link from "next/link";
 import {
   Activity,
   Search,
@@ -32,6 +33,7 @@ import UploadScanModal from "@/components/UploadScanModal";
 import RolePermissionsModal from "@/components/RolePermissionsModal";
 import { isUserSuperAdmin } from "@/lib/rbac";
 import { apiFetch } from "@/lib/api";
+import type { ClassroomAgentIntelligence } from "@/lib/classroomAgentTypes";
 
 import {
   UserProfile,
@@ -87,6 +89,8 @@ export default function Home() {
   const [cohortScans, setCohortScans] = useState<MedicalScanItem[]>(INITIAL_MEDICAL_SCANS);
   const [searchCondition, setSearchCondition] = useState("");
   const [searchMessage, setSearchMessage] = useState<string | null>(null);
+  const [classroomIntel, setClassroomIntel] = useState<ClassroomAgentIntelligence | null>(null);
+  const [isAgentSyncing, setIsAgentSyncing] = useState(false);
 
   // Universal Responsive active tab for small/mobile devices (< 768px)
   const [mobileTab, setMobileTab] = useState<"viewer" | "scans" | "caseroom" | "news" | "academic">(
@@ -128,7 +132,7 @@ export default function Home() {
               image: img.file_path || img.thumbnail_path,
               thumbnail: img.thumbnail_path || img.file_path,
               bodyRegion: img.body_region || "Thorax & Lungs",
-              clinicalSummary: img.description || "Clinical presentation and imaging findings uploaded to ImgBB.",
+              clinicalSummary: img.description || "Clinical presentation and imaging findings uploaded to the diagnostic repository.",
               patientAge: 48,
               patientGender: "Male" as const,
               history: img.description || "Patient clinical record and diagnostic imaging assessment.",
@@ -518,7 +522,7 @@ export default function Home() {
                 type="button"
                 onClick={() => setIsUploadModalOpen(true)}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white text-xs font-semibold shadow-md border border-cyan-400/40 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer shrink-0"
-                title="Upload Medical Scan & Clinical Description to ImgBB"
+                title="Upload Medical Scan & Clinical Description"
               >
                 <UploadCloud className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">Upload Scan</span>
@@ -707,6 +711,9 @@ export default function Home() {
             <CollaborativeCaseroom
               scan={activeScan}
               currentUserName={currentUser?.fullName || "Alex Lee"}
+              geoSettings={geoSettings}
+              onIntelligenceUpdate={setClassroomIntel}
+              onSyncingChange={setIsAgentSyncing}
             />
           </aside>
         </div>
@@ -732,9 +739,13 @@ export default function Home() {
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
             {/* 1. Localized Regional News (Title, Excerpt, [Read] Button) */}
             <LocalizedRegionalNews
-              articles={activeScan.news}
+              articles={classroomIntel?.regionalNews?.length ? classroomIntel.regionalNews : activeScan.news}
               suburb={geoSettings.suburb}
               state={geoSettings.state}
+              country={geoSettings.country}
+              activeCondition={classroomIntel?.activeCondition}
+              extractedDefinitions={classroomIntel?.extractedDefinitions}
+              isAgentSyncing={isAgentSyncing}
             />
 
             {/* 2. Academic Research Articles via Google Scholar & NCBI / PubMed.
@@ -742,7 +753,10 @@ export default function Home() {
             <AcademicResearch
               key={activeScan.id}
               articles={activeScan.academic}
-              activeCondition={activeScan.researchQuery || activeScan.title}
+              activeCondition={classroomIntel?.academicQuery || activeScan.researchQuery || activeScan.title}
+              agentArticles={classroomIntel?.academicArticles ?? null}
+              extractedDefinitions={classroomIntel?.extractedDefinitions}
+              isAgentSyncing={isAgentSyncing}
             />
           </div>
         </div>
@@ -771,14 +785,21 @@ export default function Home() {
             <CollaborativeCaseroom
               scan={activeScan}
               currentUserName={currentUser?.fullName || "Alex Lee"}
+              geoSettings={geoSettings}
+              onIntelligenceUpdate={setClassroomIntel}
+              onSyncingChange={setIsAgentSyncing}
             />
           )}
 
           {mobileTab === "news" && (
             <LocalizedRegionalNews
-              articles={activeScan.news}
+              articles={classroomIntel?.regionalNews?.length ? classroomIntel.regionalNews : activeScan.news}
               suburb={geoSettings.suburb}
               state={geoSettings.state}
+              country={geoSettings.country}
+              activeCondition={classroomIntel?.activeCondition}
+              extractedDefinitions={classroomIntel?.extractedDefinitions}
+              isAgentSyncing={isAgentSyncing}
             />
           )}
 
@@ -786,7 +807,10 @@ export default function Home() {
             <AcademicResearch
               key={activeScan.id}
               articles={activeScan.academic}
-              activeCondition={activeScan.researchQuery || activeScan.title}
+              activeCondition={classroomIntel?.academicQuery || activeScan.researchQuery || activeScan.title}
+              agentArticles={classroomIntel?.academicArticles ?? null}
+              extractedDefinitions={classroomIntel?.extractedDefinitions}
+              isAgentSyncing={isAgentSyncing}
             />
           )}
         </div>
@@ -820,8 +844,29 @@ export default function Home() {
           ))}
         </div>
 
-        {/* Right: The ONLY Geotag Button on the Entire Webpage (Bottom Right) */}
+        {/* Right: Pricing & Terms links, then the ONLY Geotag Button on the Entire Webpage (Bottom Right) */}
         <div className="flex items-center gap-2">
+          <Link
+            href="/pricing"
+            className="px-2 py-0.5 text-[11px] text-gray-400 hover:text-cyan-300 transition-colors"
+            title="Token price and prices, in Australian Dollars"
+          >
+            Pricing (AUD)
+          </Link>
+          <Link
+            href="/terms"
+            className="px-2 py-0.5 text-[11px] text-gray-400 hover:text-cyan-300 transition-colors"
+            title="Tokens, invoices in AUD, and refunds"
+          >
+            Terms
+          </Link>
+          <Link
+            href="/privacy"
+            className="px-2 py-0.5 text-[11px] text-gray-400 hover:text-cyan-300 transition-colors"
+            title="Privacy Policy and cloud image hosting disclosure"
+          >
+            Privacy
+          </Link>
           <button
             type="button"
             id="geotag-button"

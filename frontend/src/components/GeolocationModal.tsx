@@ -22,6 +22,7 @@ import {
   Droplets,
   Wind,
   RefreshCw,
+  BadgeDollarSign,
 } from "lucide-react";
 import {
   GeoSettings,
@@ -29,6 +30,7 @@ import {
   reverseGeocodeCoords,
   formatDateTime,
 } from "@/lib/geoSettings";
+import { REGION_LABELS, regionForCountry } from "@/lib/money";
 import {
   WeatherData,
   fetchLocalWeather,
@@ -185,6 +187,8 @@ export default function GeolocationModal({
   }, [isOpen]);
 
   if (!isOpen) return null;
+
+  const pricingRegion = regionForCountry(country);
 
   const currentPreviewSettings: GeoSettings = {
     suburb,
@@ -432,6 +436,18 @@ export default function GeolocationModal({
                     className="w-full bg-[#0c121b] border border-[#26374d] rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-cyan-500 transition-colors"
                   />
                 </div>
+              </div>
+
+              {/* The geotag's country sets the pricing region (lib/money.ts). */}
+              <div className="flex items-start gap-1.5 pt-1.5 border-t border-[#223348] text-[10px] leading-snug">
+                <BadgeDollarSign className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                <span className="text-gray-400">
+                  <span className="text-gray-300 font-semibold">Pricing region: </span>
+                  {pricingRegion
+                    ? REGION_LABELS[pricingRegion]
+                    : "set from your internet location until you enter a country"}
+                  . All invoices are in AUD.
+                </span>
               </div>
             </div>
 

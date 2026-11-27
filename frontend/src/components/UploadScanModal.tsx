@@ -73,10 +73,13 @@ export default function UploadScanModal({
   const [isDragging, setIsDragging] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadStep, setUploadStep] = useState<string>("");
+  const [isAnalyzingScan, setIsAnalyzingScan] = useState(false);
+  const [aiPhysicianNote, setAiPhysicianNote] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const analysisAbortRef = useRef<AbortController | null>(null);
   const modalityComboboxRef = useRef<HTMLDivElement>(null);
   const modalityInputRef = useRef<HTMLInputElement>(null);
   const bodyRegionComboboxRef = useRef<HTMLDivElement>(null);
@@ -111,13 +114,13 @@ export default function UploadScanModal({
 
   // Compute autocomplete matches and inline ghost completion for Modality
   const { matches: modalityMatches, ghostSuggestion: modalityGhostSuggestion } =
-    getModalityMatches(modality, 8);
+    getModalityMatches(modality, IMAGING_MODALITIES.length);
   const fullSuggestedModality =
     modalityGhostSuggestion && modalityMatches.length > 0 ? modalityMatches[0].name : null;
 
   // Compute autocomplete matches and inline ghost completion for Body Region
   const { matches: bodyRegionMatches, ghostSuggestion: bodyRegionGhostSuggestion } =
-    getBodyRegionMatches(bodyRegion, 8);
+    getBodyRegionMatches(bodyRegion, BODY_REGIONS_CATALOG.length);
   const fullSuggestedBodyRegion =
     bodyRegionGhostSuggestion && bodyRegionMatches.length > 0 ? bodyRegionMatches[0].name : null;
 
@@ -145,6 +148,61 @@ export default function UploadScanModal({
 
   if (!isOpen) return null;
 
+  const runAiPhysicianAnalysis = async (selectedFile: File, forceOverwrite = true) => {
+    analysisAbortRef.current?.abort();
+    const controller = new AbortController();
+    analysisAbortRef.current = controller;
+
+    setIsAnalyzingScan(true);
+    setAiPhysicianNote("AI Physician Agent is inspecting the scan and gathering clinical findings...");
+
+    try {
+      const intakeForm = new FormData();
+      intakeForm.append("file", selectedFile);
+      if (modality.trim()) intakeForm.append("modality", modality.trim());
+      if (bodyRegion.trim()) intakeForm.append("body_region", bodyRegion.trim());
+
+      const res = await fetch("/api/ai/scan-intake", {
+        method: "POST",
+        body: intakeForm,
+        signal: controller.signal,
+      });
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => null);
+        throw new Error(err?.detail || `AI scan inspection failed (${res.status})`);
+      }
+
+      const data = await res.json();
+      if (controller.signal.aborted) return;
+
+      if (data.suggestedTitle && (!title.trim() || forceOverwrite)) {
+        setTitle(data.suggestedTitle);
+      }
+      if (data.suggestedModality) {
+        setModality(data.suggestedModality);
+      }
+      if (data.suggestedBodyRegion) {
+        setBodyRegion(data.suggestedBodyRegion);
+      }
+      if (data.physicianDescription) {
+        setDescription(data.physicianDescription);
+      }
+
+      setAiPhysicianNote(
+        "AI Physician findings drafted below — review and edit the description before confirming upload."
+      );
+    } catch (err: any) {
+      if (controller.signal.aborted) return;
+      console.warn("[UploadScanModal] AI Physician inspection fallback:", err);
+      setAiPhysicianNote("Manual entry ready — enter or refine clinical findings below.");
+    } finally {
+      if (!controller.signal.aborted) {
+        setIsAnalyzingScan(false);
+      }
+    }
+  };
+
   const handleFileSelect = (selectedFile: File) => {
     setErrorMessage(null);
     if (!selectedFile.type.startsWith("image/") && !selectedFile.name.toLowerCase().endsWith(".dcm")) {
@@ -171,6 +229,12 @@ export default function UploadScanModal({
         setTitle(cleanName.charAt(0).toUpperCase() + cleanName.slice(1));
       }
     }
+
+    if (!selectedFile.name.toLowerCase().endsWith(".dcm")) {
+      void runAiPhysicianAnalysis(selectedFile, !title.trim());
+    } else {
+      setAiPhysicianNote("DICOM file selected — please summarize clinical findings manually below.");
+    }
   };
 
   const handleDrop = (e: React.DragEvent) => {
@@ -182,6 +246,7 @@ export default function UploadScanModal({
   };
 
   const resetForm = () => {
+    analysisAbortRef.current?.abort();
     setFile(null);
     if (previewUrl) URL.revokeObjectURL(previewUrl);
     setPreviewUrl(null);
@@ -193,6 +258,8 @@ export default function UploadScanModal({
     setPatientGender("");
     setContributorName(currentUser?.fullName || currentUser?.email?.split("@")[0] || "");
     setIsAnonymized(false);
+    setIsAnalyzingScan(false);
+    setAiPhysicianNote(null);
     setErrorMessage(null);
     setSuccessMessage(null);
     setIsUploading(false);
@@ -347,7 +414,7 @@ export default function UploadScanModal({
       let apiSuccess = false;
 
       try {
-        setUploadStep("Uploading securely to ImgBB cloud album...");
+        setUploadStep("Uploading scan to secure cloud storage...");
         const res = await apiFetch("/images", {
           method: "POST",
           body: formData,
@@ -367,9 +434,9 @@ export default function UploadScanModal({
         console.warn("[upload] Server API attempt note:", apiErr);
       }
 
-      // 2. Direct ImgBB Client fallback if server route had network or unconfigured error
+      // 2. Direct fallback if server route had network or unconfigured error
       if (!apiSuccess || !uploadedUrl) {
-        setUploadStep("Connecting directly to ImgBB cloud storage...");
+        setUploadStep("Finalizing secure cloud storage...");
         const clientUpload = await uploadImageToImgBB(file!, title.trim());
         uploadedUrl = clientUpload.url;
         thumbnailUrl = clientUpload.thumbUrl || clientUpload.url;
@@ -646,7 +713,7 @@ export default function UploadScanModal({
                         setIsBodyRegionDropdownOpen(false);
                       }}
                       className="p-0.5 text-gray-400 hover:text-cyan-300 rounded"
-                      title="Browse all 170 modalities"
+                      title={`Browse all ${IMAGING_MODALITIES.length} modalities`}
                     >
                       <ChevronDown
                         className={`w-3.5 h-3.5 transition-transform duration-150 ${
@@ -661,7 +728,7 @@ export default function UploadScanModal({
                 {isModalityDropdownOpen && modalityMatches.length > 0 && (
                   <div className="absolute top-full left-0 right-0 mt-1 z-40 bg-[#0c131f]/95 backdrop-blur-md border border-cyan-700/60 rounded-xl shadow-2xl overflow-hidden max-h-48 flex flex-col animate-in fade-in zoom-in-95 duration-100">
                     <div className="px-2.5 py-1 bg-[#101928] border-b border-[#1b2a40] flex items-center justify-between text-[10px] text-gray-400">
-                      <span>{modalityMatches.length} matching of 170 modalities</span>
+                      <span>{modalityMatches.length} matching of {IMAGING_MODALITIES.length} modalities</span>
                       <span className="text-cyan-400 font-mono">[Tab] Complete · [↑↓] Navigate</span>
                     </div>
                     <ul className="overflow-y-auto divide-y divide-[#152033] scrollbar-thin">
@@ -782,7 +849,7 @@ export default function UploadScanModal({
                         setIsModalityDropdownOpen(false);
                       }}
                       className="p-0.5 text-gray-400 hover:text-cyan-300 rounded"
-                      title="Browse all 287 anatomical regions"
+                      title={`Browse all ${BODY_REGIONS_CATALOG.length} anatomical regions`}
                     >
                       <ChevronDown
                         className={`w-3.5 h-3.5 transition-transform duration-150 ${
@@ -797,7 +864,7 @@ export default function UploadScanModal({
                 {isBodyRegionDropdownOpen && bodyRegionMatches.length > 0 && (
                   <div className="absolute top-full left-0 right-0 mt-1 z-40 bg-[#0c131f]/95 backdrop-blur-md border border-cyan-700/60 rounded-xl shadow-2xl overflow-hidden max-h-48 flex flex-col animate-in fade-in zoom-in-95 duration-100">
                     <div className="px-2.5 py-1 bg-[#101928] border-b border-[#1b2a40] flex items-center justify-between text-[10px] text-gray-400">
-                      <span>{bodyRegionMatches.length} matching of 287 regions</span>
+                      <span>{bodyRegionMatches.length} matching of {BODY_REGIONS_CATALOG.length} regions</span>
                       <span className="text-cyan-400 font-mono">[Tab] Complete · [↑↓] Navigate</span>
                     </div>
                     <ul className="overflow-y-auto divide-y divide-[#152033] scrollbar-thin">
@@ -930,29 +997,65 @@ export default function UploadScanModal({
                 </div>
               </div>
 
-              {/* Clinical Description & Findings */}
+              {/* Clinical Description & Findings (Pre-filled by AI Physician, editable before confirm) */}
               <div>
-                <div className="flex items-center justify-between mb-1">
+                <div className="flex items-center justify-between mb-1 gap-2 flex-wrap">
                   <label htmlFor="clinical-description" className="block text-[11px] font-semibold text-gray-200">
                     Clinical Description & Findings <span className="text-cyan-400">*</span>
                   </label>
-                  <span
-                    className={`text-[10px] font-mono ${
-                      description.trim().length >= 10
-                        ? "text-emerald-400 font-semibold"
-                        : "text-gray-400"
-                    }`}
-                  >
-                    {description.trim().length >= 10 ? "✓ " : ""}{description.trim().length}/10 chars min
-                  </span>
+                  <div className="flex items-center gap-2">
+                    {file && !file.name.toLowerCase().endsWith(".dcm") && (
+                      <button
+                        type="button"
+                        data-agent-id="ai-physician-analyze-btn"
+                        data-testid="ai-physician-analyze-btn"
+                        aria-label="Run AI Physician analysis on selected scan"
+                        onClick={() => void runAiPhysicianAnalysis(file, true)}
+                        disabled={isAnalyzingScan || isUploading}
+                        className="px-2 py-0.5 rounded bg-cyan-950/80 hover:bg-cyan-900 text-cyan-300 border border-cyan-700/60 text-[10px] font-medium flex items-center gap-1 transition-colors disabled:opacity-50"
+                      >
+                        {isAnalyzingScan ? (
+                          <Loader2 className="w-2.5 h-2.5 animate-spin" />
+                        ) : (
+                          <Sparkles className="w-2.5 h-2.5 text-amber-300" />
+                        )}
+                        <span>{isAnalyzingScan ? "Analyzing..." : "AI Physician Draft"}</span>
+                      </button>
+                    )}
+                    <span
+                      className={`text-[10px] font-mono ${
+                        description.trim().length >= 10
+                          ? "text-emerald-400 font-semibold"
+                          : "text-gray-400"
+                      }`}
+                    >
+                      {description.trim().length >= 10 ? "✓ " : ""}{description.trim().length}/10 chars min
+                    </span>
+                  </div>
                 </div>
+                {aiPhysicianNote && (
+                  <div
+                    data-agent-id="ai-physician-draft-status"
+                    data-testid="ai-physician-draft-status"
+                    className="mb-1.5 px-2.5 py-1 rounded-md bg-cyan-950/50 border border-cyan-800/50 text-[10px] text-cyan-200 flex items-center gap-1.5"
+                  >
+                    {isAnalyzingScan ? (
+                      <Loader2 className="w-3 h-3 animate-spin text-cyan-400 shrink-0" />
+                    ) : (
+                      <Sparkles className="w-3 h-3 text-amber-300 shrink-0" />
+                    )}
+                    <span>{aiPhysicianNote}</span>
+                  </div>
+                )}
                 <textarea
                   id="clinical-description"
+                  data-agent-id="clinical-description-textarea"
+                  data-testid="clinical-description-textarea"
                   required
                   rows={3}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Detail the clinical history, presentation (e.g. fever, acute cough, dyspnea), radiological findings (e.g. dense opacity in right lower lobe), and differential diagnosis points..."
+                  placeholder="Select a scan to auto-draft AI Physician findings, or enter clinical history, radiological findings, and differential diagnosis points..."
                   className={`w-full bg-[#121a28] border rounded-lg p-2.5 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-cyan-500 resize-none leading-relaxed transition-colors ${
                     description.trim().length >= 10 ? "border-emerald-600/50" : "border-[#22334d]"
                   }`}

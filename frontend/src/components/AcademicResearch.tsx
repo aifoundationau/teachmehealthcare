@@ -12,9 +12,11 @@ import {
   Sparkles,
   Download,
   AlertCircle,
-  RotateCcw
+  RotateCcw,
+  Globe
 } from "lucide-react";
 import { AcademicArticle } from "@/lib/medicalData";
+import type { MedicalDefinitionItem } from "@/lib/classroomAgentTypes";
 import { apiFetch } from "@/lib/api";
 import { readStorage, writeStorage } from "@/lib/storage";
 
@@ -22,24 +24,30 @@ export interface ScholarArticleResult {
   id: string;
   title: string;
   authors: string;
-  journal?: string;
-  year?: number;
+  journal?: string | null;
+  year?: number | null;
   snippet: string;
   abstract?: string | null;
   url: string;
-  pdf_url?: string;
-  citations?: number;
+  pdf_url?: string | null;
+  citations?: number | null;
   source: "google_scholar" | "pubmed_ncbi" | "curated";
 }
 
 interface AcademicResearchProps {
   articles: AcademicArticle[];
   activeCondition?: string;
+  agentArticles?: ScholarArticleResult[] | null;
+  extractedDefinitions?: MedicalDefinitionItem[];
+  isAgentSyncing?: boolean;
 }
 
 export default function AcademicResearch({
   articles,
   activeCondition,
+  agentArticles = null,
+  extractedDefinitions = [],
+  isAgentSyncing = false,
 }: AcademicResearchProps) {
   // Search query & results state
   const [searchQuery, setSearchQuery] = useState(activeCondition || "");
@@ -175,18 +183,47 @@ export default function AcademicResearch({
       {/* Header */}
       <div className="px-3.5 py-2.5 bg-[#141d2b] border-b border-[#1b2636] flex items-center justify-between gap-2">
         <div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <h2 className="font-semibold text-white tracking-wide uppercase text-[11px] sm:text-xs">
-              ACADEMIC RESEARCH & SCHOLAR
+              ACADEMIC RESEARCH ARTICLES
             </h2>
+            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-950/70 border border-emerald-800/50 text-emerald-300 text-[9px] font-mono">
+              <Globe className="w-2.5 h-2.5" />
+              Worldwide Best Sources
+            </span>
           </div>
-          <div className="text-[10px] text-gray-400 mt-0.5 flex items-center gap-2">
-            <span>Google Scholar &bull; NCBI PubMed</span>
+          <div className="text-[10px] text-gray-400 mt-0.5 flex items-center gap-2 flex-wrap">
+            <span>NCBI PubMed &bull; Google Scholar (Not Geolocation-Bound)</span>
             <span className="text-emerald-400 font-medium">1 Search/Min Limit</span>
           </div>
         </div>
-        <BookOpen className="w-4 h-4 text-cyan-400/80 shrink-0" />
+        <BookOpen className={`w-4 h-4 shrink-0 ${isAgentSyncing ? "text-amber-400 animate-pulse" : "text-cyan-400/80"}`} />
       </div>
+
+      {/* Classroom Medical Definition Quick-Filter Pills (Worldwide Academic Lookup) */}
+      {extractedDefinitions.length > 0 && (
+        <div
+          data-agent-id="academic-definition-pills"
+          data-testid="academic-definition-pills"
+          className="px-3 py-1.5 bg-[#0c131e] border-b border-[#1b2636] flex items-center gap-1.5 flex-wrap text-[9px]"
+        >
+          <span className="text-gray-400 font-medium">Classroom Conditions:</span>
+          {extractedDefinitions.slice(0, 4).map((def) => (
+            <button
+              key={def.id}
+              type="button"
+              onClick={() => {
+                setSearchQuery(def.academicQuery);
+                void handleScholarSearch(undefined, def.academicQuery);
+              }}
+              className="px-1.5 py-0.5 rounded bg-[#141d2b] hover:bg-cyan-900/40 border border-[#223145] hover:border-cyan-500/50 text-cyan-300 font-mono transition-colors"
+              title={`Search worldwide academic literature for ${def.term}`}
+            >
+              {def.term}
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* Google Scholar Search Bar */}
       <div className="p-3 bg-[#0d141f] border-b border-[#1b2636] space-y-2">
@@ -291,11 +328,15 @@ export default function AcademicResearch({
       </div>
 
       {/* Articles Stream */}
-      <div className="p-3 space-y-3 flex-1 overflow-y-auto min-h-[220px]">
-        {/* State 1: Displaying Scholar Results */}
-        {scholarResults !== null ? (
-          scholarResults.length > 0 ? (
-            scholarResults.map((item) => (
+      <div
+        data-agent-id="academic-research-stream"
+        data-testid="academic-research-stream"
+        className="p-3 space-y-3 flex-1 overflow-y-auto min-h-[220px]"
+      >
+        {/* State 1: Displaying Manual Scholar Results OR Live Classroom Agent Worldwide Results */}
+        {(scholarResults ?? (agentArticles && agentArticles.length > 0 ? agentArticles : null)) !== null ? (
+          (scholarResults ?? agentArticles ?? []).length > 0 ? (
+            (scholarResults ?? agentArticles ?? []).map((item) => (
               <div
                 key={item.id}
                 className="p-3 rounded-lg bg-[#141d2b]/60 border border-[#1d293d] hover:border-cyan-500/40 transition-colors flex flex-col justify-between group space-y-2"
@@ -312,7 +353,11 @@ export default function AcademicResearch({
                           : "bg-emerald-950/80 text-emerald-300 border border-emerald-800/60"
                       }`}
                     >
-                      {item.source === "google_scholar" ? "Google Scholar" : "PubMed"}
+                      {item.source === "google_scholar"
+                        ? "Google Scholar"
+                        : item.source === "pubmed_ncbi"
+                        ? "PubMed"
+                        : "Peer-Reviewed"}
                     </span>
                   </div>
                   <p className="text-gray-400 text-[10px] mt-1 leading-relaxed line-clamp-2">
@@ -353,7 +398,7 @@ export default function AcademicResearch({
                           year: item.year || undefined,
                           abstract: item.abstract || item.snippet,
                           url: item.url,
-                          pdf_url: item.pdf_url,
+                          pdf_url: item.pdf_url || undefined,
                           source: item.source,
                         })
                       }

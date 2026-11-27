@@ -1,12 +1,13 @@
 /**
- * ImgBB Image Hosting & Album Integration
+ * Cloud Image Hosting & Album Integration
  * TeachMeHealthcare (tag: healthlms)
- * Album: https://ibb.co/album/TKRnX5
  */
 
-export const IMGBB_API_KEY = "89dbf8bab69adf99de2c727bd9de3e37";
-export const IMGBB_UPLOAD_URL = "https://api.imgbb.com/1/upload";
-export const IMGBB_ALBUM_URL = "https://ibb.co/album/TKRnX5";
+export const IMGBB_API_KEY = process.env.NEXT_PUBLIC_IMGBB_API_KEY ?? "";
+export const IMGBB_UPLOAD_URL =
+  process.env.NEXT_PUBLIC_IMGBB_UPLOAD_URL || "https://api.imgbb.com/1/upload";
+export const IMGBB_ALBUM_URL =
+  process.env.NEXT_PUBLIC_IMGBB_ALBUM_URL || "https://ibb.co/album/mr3tm6";
 
 export interface ImgBBUploadResult {
   id: string;
@@ -42,6 +43,10 @@ export async function uploadImageToImgBB(
     formData.append("name", name);
   }
 
+  if (!IMGBB_API_KEY) {
+    throw new Error("Image upload service is not configured.");
+  }
+
   const response = await fetch(IMGBB_UPLOAD_URL, {
     method: "POST",
     body: formData,
@@ -49,13 +54,13 @@ export async function uploadImageToImgBB(
 
   if (!response.ok) {
     const errorText = await response.text();
-    throw new Error(`ImgBB upload failed (${response.status}): ${errorText}`);
+    throw new Error(`Image upload failed (${response.status}): ${errorText}`);
   }
 
   const json = await response.json();
 
   if (!json.success) {
-    throw new Error(json.error?.message || "Failed to upload image to ImgBB");
+    throw new Error(json.error?.message || "Failed to upload image");
   }
 
   const data = json.data;

@@ -3,8 +3,10 @@
  * After changing this file, run `npm run db:generate` to create a migration.
  */
 
+import { sql } from "drizzle-orm";
 import {
   boolean,
+  check,
   index,
   integer,
   jsonb,
@@ -140,7 +142,72 @@ export const rateLimits = pgTable("rate_limits", {
   lastAt: timestamp("last_at", { withTimezone: true }).notNull(),
 });
 
+/**
+ * Site-wide pricing, set by a SuperAdmin. A single row (id 1); when it is missing the
+ * defaults in lib/money.ts apply (one token = AUD$1). Whole numbers only.
+ */
+export const pricingSettings = pgTable(
+  "pricing_settings",
+  {
+    id: integer("id").primaryKey().default(1),
+    audPerToken: integer("aud_per_token").notNull().default(1),
+    updatedBy: integer("updated_by").references(() => users.id, { onDelete: "set null" }),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check("pricing_settings_single_row", sql`${t.id} = 1`),
+    check("pricing_settings_aud_per_token_positive", sql`${t.audPerToken} >= 1`),
+  ],
+);
+
+/** Services and products for sale, priced in whole tokens by a SuperAdmin. */
+export const pricedItems = pgTable(
+  "priced_items",
+  {
+    id: serial("id").primaryKey(),
+    name: varchar("name", { length: 255 }).notNull(),
+    description: varchar("description", { length: 1000 }),
+    kind: varchar("kind", { length: 20 }).notNull(),
+    tokenPrice: integer("token_price").notNull(),
+    isActive: boolean("is_active").notNull().default(true),
+    appTag: appTag(),
+    updatedBy: integer("updated_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [check("priced_items_token_price_positive", sql`${t.tokenPrice} >= 1`)],
+);
+
+/**
+ * Written messages to the SuperAdmin, including refund requests (which must be made in
+ * writing this way, per the Terms of Service). The sender's email and name are copied in so
+ * the written record survives the account being deleted.
+ */
+export const superadminMessages = pgTable(
+  "superadmin_messages",
+  {
+    id: serial("id").primaryKey(),
+    senderId: integer("sender_id").references(() => users.id, { onDelete: "set null" }),
+    senderEmail: varchar("sender_email", { length: 255 }).notNull(),
+    senderName: varchar("sender_name", { length: 255 }).notNull(),
+    category: varchar("category", { length: 30 }).notNull(),
+    subject: varchar("subject", { length: 200 }).notNull(),
+    body: text("body").notNull(),
+    status: varchar("status", { length: 20 }).notNull().default("open"),
+    appTag: appTag(),
+    createdAt: createdAt(),
+    resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+    resolvedBy: integer("resolved_by").references(() => users.id, { onDelete: "set null" }),
+  },
+  (t) => [
+    index("superadmin_messages_status_idx").on(t.status, t.createdAt),
+    index("superadmin_messages_sender_idx").on(t.senderId),
+  ],
+);
+
 export type User = typeof users.$inferSelect;
 export type MedicalImage = typeof medicalImages.$inferSelect;
 export type Annotation = typeof annotations.$inferSelect;
 export type Comment = typeof comments.$inferSelect;
+export type PricedItem = typeof pricedItems.$inferSelect;
+export type SuperadminMessage = typeof superadminMessages.$inferSelect;

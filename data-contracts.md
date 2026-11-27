@@ -75,8 +75,8 @@ Dual Auth Principle: Single Gmail/Workspace account linked to Google OAuth UID w
 
 ```
 Channel: UI (DiagnosticViewer, RelatedScansPanel) | API (/api/images/*) | ImgBB Cloud Storage
-Storage Location: Central ImgBB album (https://ibb.co/album/TKRnX5) & Backend File Cache
-Privacy Mandate: Zero Un-anonymized Protected Health Information (PHI). Mandatory EXIF / DICOM de-identification.
+Storage Location: Central ImgBB album (https://ibb.co/album/mr3tm6 via https://api.imgbb.com/1/upload) & Backend File Cache
+Privacy Mandate: Zero Un-anonymized Protected Health Information (PHI). Mandatory EXIF / DICOM de-identification. Upload UI does not display ImgBB branding; hosting is disclosed in /privacy and /terms#privacy.
 ```
 
 | Field Name | Type | Ingestion Channel | Data Classification | Regulatory Tagging | Boundary & Invariant Constraints | Sanitization & Normalization | Target Storage & Indexing | Retention / Lifecycle |
@@ -147,16 +147,35 @@ Integrity Invariant: Zero diagnostic guarantees. Mandatory educational disclaime
 ```
 Channel: UI (SupporterProfileModal) | API (/api/supporter/*) | Stripe Checkout Sessions API
 Compliance: PCI DSS v4.0 SAQ A Compliant (100% Hosted Fields — No PAN/CVV Touches Application)
-Default Currency: AUD (Australian Dollars)
+Currency: AUD (Australian Dollars) only. All invoices, receipts and charges are in AUD.
+Whole numbers only: any fractional amount is rounded UP to the next whole number.
+Stripe Adaptive Pricing is disabled per session (adaptive_pricing[enabled]=false), so overseas cards are charged in AUD.
 ```
 
 | Field Name | Type | Ingestion Channel | Data Classification | Regulatory Tagging | Boundary & Invariant Constraints | Sanitization & Normalization | Target Storage & Indexing | Retention / Lifecycle |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `amount_cents` | `Integer` | UI Form / API Route | **Financial** | PCI DSS Scope, Australian GST | Min: 500 cents ($5.00 AUD); Max: 1,000,000 cents ($10,000 AUD). Integer only. | Strict integer cast; prevents fractional cent injection. | Stripe Checkout Session Metadata / Financial audit logs. | 7 years (Australian Taxation Office - ATO compliance). |
-| `currency` | `String` | Form / Injected | **Financial** | Currency Standard ISO 4217 | Default `"aud"`. Supports `"aud"`, `"usd"`, `"eur"`, `"gbp"`, `"nzd"`. | Lowercased, verified 3-letter ISO code. | Stripe Session Payload. | 7 years. |
+| `amount_aud` | `Integer` | UI Form / API Route | **Financial** | PCI DSS Scope, Australian GST | Whole AUD. Min: AUD$5; Max: AUD$10,000. Sent to Stripe as `amount_aud × 100` cents. | Positive number, rounded up to a whole dollar (12.10 → 13) before the range check. | Stripe Checkout Session line item and `metadata[amount_aud]`. | 7 years (Australian Taxation Office - ATO compliance). |
+| `currency` | `String` | Form / Injected | **Financial** | Currency Standard ISO 4217 | `"aud"` only (default). Any other currency is rejected (422). | Lowercased. | Stripe Session Payload; `metadata[invoice_currency] = "AUD"`. | 7 years. |
 | `supporter_name` | `Optional[String]` | UI Input / API Route | **PII** | Australian Privacy Act | Supporter name for receipt generation. Max 255 chars. | Trimmed, HTML escaped. | Stripe Customer / Session Metadata. | 7 years. |
 | `supporter_email` | `Optional[EmailStr]` | UI Input / API Route | **PII** | Tax Receipt Compliance | Valid RFC 5322 email for electronic donation receipt delivery. | Lowercased, trimmed. | Stripe Customer Record. | 7 years. |
 | `app_tag` | `String` | Injected Metadata | **Internal Tag** | Billing Attribution | Value: `"healthlms"`. Injected into Stripe session metadata `metadata[app_tag]`. | Verified match with `healthlms`. | Stripe Metadata Dictionary. | Permanent. |
+
+#### Tokens, pricing region and written requests
+
+```
+Channel: UI (/pricing, /terms, /admin/messages, SupporterProfileModal) | API (/api/pricing, /api/currency, /api/admin/pricing/*, /api/messages/superadmin, /api/admin/messages/*)
+Rules: frontend/src/lib/money.ts (shared by browser and API)
+Write access: SuperAdmin only (users.role = "superadmin"; admins are refused)
+```
+
+| Field Name | Type | Boundary & Invariant Constraints | Target Storage |
+| :--- | :--- | :--- | :--- |
+| `aud_per_token` | `Integer` | Whole AUD, 1 to 10,000. Default 1 (one token = AUD$1) when no row exists. Fractions rounded up. | `pricing_settings.aud_per_token` (single row, id 1) |
+| `token_price` | `Integer` | Whole tokens, 1 to 1,000,000, per service or product. Fractions rounded up. AUD price = `token_price × aud_per_token`. | `priced_items.token_price` |
+| `kind` | `Enum` | `service` or `product`. | `priced_items.kind` |
+| `usd_per_aud` | `Float` | Display only. European Central Bank reference rate via Frankfurter, cached 1 hour. USD amounts are rounded up to at most 3 decimal places. Never used to charge. | Not stored |
+| Pricing region | Derived | `AU_NZ` (AUD only) or `INTERNATIONAL` (AUD plus USD estimate). From, in order: saved geotag country, `x-vercel-ip-country`, browser timezone, else `AU_NZ`. | Not stored |
+| `superadmin_messages` | Row | Written messages to the SuperAdmin; refund requests must be made this way. Category `refund_request` / `billing_question` / `general`; subject 3–200 chars; body 10–5,000 chars; one message per sender per 60 s. Sender email and name copied in so the record survives account deletion. | `superadmin_messages` |
 
 ---
 
@@ -182,6 +201,43 @@ Privacy Invariant: No high-precision micro-tracking. Coordinates rounded to 2 de
 
 ---
 
+### Domain 8: Collaborative Classroom Medical Intelligence Agent (`medical-classroom-intelligence-agent`)
+
+```
+Channel: UI (CollaborativeCaseroom, LocalizedRegionalNews, AcademicResearch) | API (POST /api/ai/classroom-agent)
+Skill: skills/medical-classroom-intelligence-agent/SKILL.md
+Models Supported: gemini-3.5-flash (default), gemini-3.5-flash-lite, claude-haiku-4.5, gpt-6-luna, gemini-3.8-flash
+Schema Discipline: Zod .strict() (additionalProperties: false)
+```
+
+| Field Name | Type | Ingestion Channel | Data Classification | Regulatory Tagging | Boundary & Invariant Constraints | Sanitization & Normalization | Target Storage & Indexing | Retention / Lifecycle |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `messages` | `Array[Object]` | Classroom Chat Transcript | **Internal / Educational** | APP 6 | 1–50 items; `senderName` (1–120 chars), `role` (`Physician` \| `Teacher` \| `Student`), `message` (1–2,000 chars). Strict object keys (`additionalProperties: false`). | Trimmed, HTML stripped on rendering. | Ephemeral server inference; never persisted as PII. | Transient request lifecycle. |
+| `geolocation` | `Object` | Client GeoSettings | **Location (Coarse)** | APP 3.2, APP 5 | `suburb` (1–100 chars), `state` (1–60 chars), `country` (1–100 chars), optional `postcode` (<=16 chars), optional `latitude`/`longitude`. Used **solely** for `regionalNews` matching; **excluded** from `academicArticles`. | Trimmed strings; bounded coordinates. | In-memory 5-minute TTL cache keyed by condition + region. | Ephemeral 5-min TTL. |
+| `extractedDefinitions` | `Array[Object]` | Agent Output | **Educational Reference** | Clinical Terminology Attribution | Up to 8 definitions extracted from classroom discussion; each includes `term`, `category`, `definition`, `reputableSource`, `sourceUrl`, `academicQuery`, `mentionedBy`. | Validated against clinical lexicon or strict JSON schema. | Rendered in `CollaborativeCaseroom`, `LocalizedRegionalNews`, `AcademicResearch`. | Ephemeral UI state. |
+| `regionalNews` | `Array[Object]` | Google News RSS + Local Health Dispatch | **Public Health Bulletin** | Geolocation Scoping | Up to 4 articles localized to `suburb`, `state`, `country`; every article must include a mandatory external `https://` `url` to the source. | XML entities decoded and HTML stripped. | 5-minute TTL in-memory cache. | Ephemeral 5-min TTL. |
+| `academicArticles` | `Array[Object]` | NCBI PubMed E-Utilities + Google Scholar | **Peer-Reviewed Worldwide Literature** | Academic Attribution | Worldwide best-quality clinical studies; strictly independent of `geolocation`. | XML/HTML stripped; canonical PubMed/Scholar URLs. | 5-minute TTL in-memory cache. | Ephemeral 5-min TTL. |
+| `aiModel` | `Optional[Enum]` | Agent Request | **Model Config** | ISO/IEC 42001 A.4 | Enum: `gemini-3.5-flash`, `gemini-3.5-flash-lite`, `claude-haiku-4.5`, `gpt-6-luna`, `gemini-3.8-flash`. | Whitelist enum checked. | Logged in response `modelUsed`. | Transient. |
+
+---
+
+### Domain 9: Pre-Upload AI Physician Scan Intake Agent (`physician-scan-intake-agent`)
+
+```
+Channel: UI (UploadScanModal) | API (POST /api/ai/scan-intake)
+Skill: skills/physician-scan-intake-agent/SKILL.md
+Human-in-the-Loop Gate: Populates editable Clinical Description & Findings textarea before user confirms upload.
+Body Regions Catalog: 325 Anatomical Body Regions (frontend/src/lib/bodyRegions.ts)
+Imaging Modalities Catalog: 258 Imaging Modalities (frontend/src/lib/imagingModalities.ts)
+```
+
+| Field Name | Type | Ingestion Channel | Data Classification | Regulatory Tagging | Boundary & Invariant Constraints | Sanitization & Normalization | Target Storage & Indexing | Retention / Lifecycle |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `file` | `Binary Upload` | Multipart Form (`POST /api/ai/scan-intake`) | **De-Identified Scan** | Health Records Act 2001 | Valid JPEG, PNG, or WebP image verified via `sharp`; max `env.maxUploadMb`. | EXIF orientation normalized, resized <=1280px in-memory. | Ephemeral inference buffer only. | Discarded after response. |
+| `physicianDescription` | `String` | AI Vision Output (Editable Draft) | **Educational AI Draft** | ISO/IEC 42001 A.6 / A.8 | 20–3,000 chars; Attending Physician persona summary. Pre-fills UI textarea for clinician review/edit before confirming upload. | Strict Zod `.strict()` response validation. | Editable in `UploadScanModal`; saved only when user clicks Upload & Publish. | Transient until confirmed upload. |
+
+---
+
 ## 3. Regulatory Compliance & Data Governance Matrix
 
 | Framework | Governing Body | Platform Implementation & Technical Safeguards |
@@ -203,7 +259,8 @@ Privacy Invariant: No high-precision micro-tracking. Coordinates rounded to 2 de
    - Every user, medical image, supporter contribution, and Stripe checkout session must carry `app_tag: "healthlms"`.
    - API endpoints must reject or default missing tags to `"healthlms"`.
 3. **Medical Image Storage Invariant**:
-   - ImgBB album `https://ibb.co/album/TKRnX5` is the immutable primary image host for high-resolution medical scans.
+   - ImgBB album `https://ibb.co/album/mr3tm6` (`https://api.imgbb.com/1/upload`) is the primary image host for high-resolution medical scans.
+   - Upload UI keeps storage provider references silent during upload and discloses ImgBB hosting in `/privacy` and `/terms#privacy`.
    - Thumbnails are generated locally and cached to optimize low-bandwidth mobile connectivity in remote clinics.
 4. **AI Hallucination & Safety Boundary**:
    - Gemini Vision and RAG queries are constrained by system prompts strictly forbidding definitive diagnostic claims.

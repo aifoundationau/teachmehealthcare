@@ -13,10 +13,12 @@ export const env = {
     "ai-foundation-firebase",
 
   geminiApiKey: process.env.GEMINI_API_KEY ?? "",
-  geminiModel: process.env.GEMINI_MODEL ?? "gemini-3.8-flash",
+  geminiModel: process.env.GEMINI_MODEL ?? "gemini-3.5-flash",
   geminiEmbeddingModel: process.env.GEMINI_EMBEDDING_MODEL ?? "gemini-embedding-2",
 
   imgbbApiKey: process.env.IMGBB_API_KEY ?? "",
+  imgbbUploadUrl: process.env.IMGBB_UPLOAD_URL ?? "https://api.imgbb.com/1/upload",
+  imgbbAlbumUrl: process.env.IMGBB_ALBUM_URL ?? "https://ibb.co/album/mr3tm6",
   /** ImgBB rejects files over 32 MB. On Vercel, request bodies are also capped at 4.5 MB. */
   maxUploadMb: Number(process.env.MAX_UPLOAD_MB ?? 32),
 

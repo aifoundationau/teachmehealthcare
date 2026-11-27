@@ -3,9 +3,9 @@
 import React, { useState, useRef } from "react";
 import {
   MedicalScanItem,
-  SCAN_CATEGORIES,
   ALL_MODALITIES_DOCUMENT_LIST,
 } from "@/lib/medicalData";
+import { IMAGING_MODALITIES } from "@/lib/imagingModalities";
 import {
   Search,
   Filter,
@@ -34,10 +34,36 @@ export default function RelatedScansPanel({
   onUploadScan,
   onOpenUploadModal,
 }: RelatedScansPanelProps) {
-  // Category filter for the Index dialog only; the scan list below is filtered by its search box.
+  // Category filter & search for the Index dialog; the scan list below is filtered by its search box.
   const [selectedCategory, setSelectedCategory] = useState<string>("All Modalities");
   const [searchQuery, setSearchQuery] = useState("");
+  const [indexSearchQuery, setIndexSearchQuery] = useState("");
   const [isBrowseModalOpen, setIsBrowseModalOpen] = useState(false);
+
+  const completeModalitiesCatalog = React.useMemo(() => {
+    const map = new Map<string, { name: string; category: string; modality: string }>();
+    for (const m of IMAGING_MODALITIES) {
+      map.set(m.name.toLowerCase(), {
+        name: m.name,
+        category: m.category,
+        modality: m.short || m.apiBucket.toUpperCase(),
+      });
+    }
+    for (const doc of ALL_MODALITIES_DOCUMENT_LIST) {
+      if (!map.has(doc.name.toLowerCase())) {
+        map.set(doc.name.toLowerCase(), doc);
+      }
+    }
+    return Array.from(map.values());
+  }, []);
+
+  const catalogCategories = React.useMemo(
+    () => [
+      "All Modalities",
+      ...Array.from(new Set(completeModalitiesCatalog.map((item) => item.category))),
+    ],
+    [completeModalitiesCatalog],
+  );
 
   // Filter scans
   const filteredScans = scans.filter((s) => {
@@ -76,7 +102,7 @@ export default function RelatedScansPanel({
             type="button"
             onClick={() => setIsBrowseModalOpen(true)}
             className="px-2.5 py-1 rounded bg-[#182332] hover:bg-cyan-600/30 text-cyan-400 hover:text-cyan-200 border border-cyan-800/50 text-[10px] sm:text-xs font-medium transition-colors flex items-center gap-1.5 shadow-sm"
-            title="Browse all 100+ diagnostic scans in medical syllabus"
+            title={`Browse all ${completeModalitiesCatalog.length} diagnostic imaging modalities`}
           >
             <Layers className="w-3.5 h-3.5" />
             <span>Index</span>
@@ -186,7 +212,7 @@ export default function RelatedScansPanel({
           className="w-full py-1.5 px-2 bg-[#172233] hover:bg-[#1e2e45] text-cyan-400 hover:text-cyan-300 rounded-md border border-cyan-900/60 font-medium text-[11px] flex items-center justify-center gap-1.5 transition-colors"
         >
           <Layers className="w-3.5 h-3.5" />
-          <span>Browse All 100+ Diagnostic Modalities</span>
+          <span>Browse All {completeModalitiesCatalog.length} Imaging Modalities</span>
         </button>
       </div>
 
@@ -199,10 +225,10 @@ export default function RelatedScansPanel({
             <div className="p-3.5 bg-[#141d2b] border-b border-[#22334a] flex items-center justify-between">
               <div>
                 <h3 className="font-semibold text-white text-sm">
-                  Complete Medical Diagnostic Modalities (100+ Syllabus Index)
+                  Complete Medical Imaging Modalities ({completeModalitiesCatalog.length} Catalog Index)
                 </h3>
                 <span className="text-[10px] text-gray-400">
-                  Document Reference: Plain Radiography, CT, MRI, Ultrasound, Nuclear Medicine, Endoscopy & Reports
+                  Radiography, Fluoroscopy, CT, MRI, Ultrasound, Nuclear Medicine, Optical, Endoscopy &amp; Molecular
                 </span>
               </div>
               <button
@@ -214,31 +240,51 @@ export default function RelatedScansPanel({
               </button>
             </div>
 
-            {/* Filter by Category */}
-            <div className="p-3 bg-[#121a27] border-b border-[#1f2d42] flex items-center gap-2 overflow-x-auto">
-              <span className="text-[11px] text-gray-400 shrink-0 font-medium">Category:</span>
-              {SCAN_CATEGORIES.map((cat) => (
-                <button
-                  key={cat}
-                  onClick={() => setSelectedCategory(cat)}
-                  className={`px-2.5 py-1 rounded-full text-[10px] whitespace-nowrap transition-colors ${
-                    selectedCategory === cat
-                      ? "bg-cyan-600 text-white font-semibold"
-                      : "bg-[#182332] text-gray-300 hover:bg-[#202e42]"
-                  }`}
-                >
-                  {cat}
-                </button>
-              ))}
+            {/* Search & Filter by Category */}
+            <div className="p-3 bg-[#121a27] border-b border-[#1f2d42] space-y-2">
+              <div className="relative">
+                <input
+                  type="text"
+                  value={indexSearchQuery}
+                  onChange={(e) => setIndexSearchQuery(e.target.value)}
+                  placeholder={`Search all ${completeModalitiesCatalog.length} imaging modalities...`}
+                  className="w-full bg-[#0b1017] border border-[#223145] rounded-md py-1.5 pl-8 pr-3 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-cyan-500"
+                />
+                <Search className="w-3.5 h-3.5 text-gray-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+              </div>
+              <div className="flex items-center gap-2 overflow-x-auto pb-1">
+                <span className="text-[11px] text-gray-400 shrink-0 font-medium">Category:</span>
+                {catalogCategories.map((cat) => (
+                  <button
+                    key={cat}
+                    onClick={() => setSelectedCategory(cat)}
+                    className={`px-2.5 py-1 rounded-full text-[10px] whitespace-nowrap transition-colors ${
+                      selectedCategory === cat
+                        ? "bg-cyan-600 text-white font-semibold"
+                        : "bg-[#182332] text-gray-300 hover:bg-[#202e42]"
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </div>
             </div>
 
             {/* Modalities list */}
             <div className="p-4 overflow-y-auto space-y-2 max-h-[55vh]">
-              {ALL_MODALITIES_DOCUMENT_LIST.filter((item) => {
-                const matchCat =
-                  selectedCategory === "All Modalities" || item.category === selectedCategory;
-                return matchCat;
-              }).map((item, idx) => (
+              {completeModalitiesCatalog
+                .filter((item) => {
+                  const matchCat =
+                    selectedCategory === "All Modalities" || item.category === selectedCategory;
+                  const q = indexSearchQuery.trim().toLowerCase();
+                  const matchSearch =
+                    !q ||
+                    item.name.toLowerCase().includes(q) ||
+                    item.category.toLowerCase().includes(q) ||
+                    item.modality.toLowerCase().includes(q);
+                  return matchCat && matchSearch;
+                })
+                .map((item, idx) => (
                 <div
                   key={idx}
                   onClick={() => {

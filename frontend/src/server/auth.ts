@@ -144,6 +144,11 @@ export function requireRole(user: User, roles: readonly Role[]) {
   }
 }
 
+/** Only a SuperAdmin (not an admin) may change prices or read messages sent to the SuperAdmin. */
+export function requireSuperAdmin(user: User) {
+  if (user.role !== "superadmin") throw new ApiError(403, "Only a SuperAdmin can do this.");
+}
+
 export function canModify(user: User, ownerId: number) {
   return user.id === ownerId || user.role === "admin" || user.role === "superadmin";
 }

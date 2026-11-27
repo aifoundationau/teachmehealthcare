@@ -16,15 +16,19 @@ venv/
 
 # Environment Variables & Secrets
 .env
+.env*
 .env.*
 .env.local
 .env*.local
 backend/.env
+frontend/.env
+frontend/.env*
 frontend/.env.local
 frontend/.env*.local
 !.env.example
 !frontend/.env.example
 !backend/.env.example
+safetyprotocols.txt
 
 # Next.js & Builds
 .next/
@@ -51,3 +55,8 @@ skill-creator/
 *service-account*.json
 *credentials*.json
 firebase-service-account.json
+
+# Legacy & Scratch Artifacts
+backend/
+cleanup.txt
+working.txt

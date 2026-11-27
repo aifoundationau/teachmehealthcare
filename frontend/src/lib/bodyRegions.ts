@@ -317,12 +317,56 @@ export const BODY_REGIONS_CATALOG: readonly BodyRegionItem[] = [
   { id: "br-285", name: "Systemic Lymphatic Chains and Ducts", system: "Lymphatic", short: "Lymphatics" },
   { id: "br-286", name: "Peripheral Nervous System / Nerve Plexuses (Brachial, Lumbar, Sacral)", system: "Peripheral Nerve", short: "PNS / Plexuses" },
   { id: "br-287", name: "Total Skeletal Axis (Whole-Body Musculoskeletal Framework)", system: "Musculoskeletal", short: "Full Skeleton" },
+
+  // 11. Intracranial & Brain Neuroanatomy
+  { id: "br-288", name: "Cerebral Hemispheres (Supratentorial Parenchyma)", system: "Head & Neuro", short: "Cerebrum" },
+  { id: "br-289", name: "Frontal Lobe", system: "Head & Neuro", short: "Frontal Lobe" },
+  { id: "br-290", name: "Parietal Lobe", system: "Head & Neuro", short: "Parietal Lobe" },
+  { id: "br-291", name: "Temporal Lobe and Hippocampus", system: "Head & Neuro", short: "Temporal Lobe" },
+  { id: "br-292", name: "Occipital Lobe", system: "Head & Neuro", short: "Occipital Lobe" },
+  { id: "br-293", name: "Insular Cortex and Sylvian Fissure", system: "Head & Neuro", short: "Insula" },
+  { id: "br-294", name: "Basal Ganglia and Striatum (Caudate, Putamen, Globus Pallidus)", system: "Head & Neuro", short: "Basal Ganglia" },
+  { id: "br-295", name: "Thalamus and Hypothalamus", system: "Head & Neuro", short: "Thalamus" },
+  { id: "br-296", name: "Corpus Callosum and Internal Capsule", system: "Head & Neuro", short: "Corpus Callosum" },
+  { id: "br-297", name: "Cerebral Ventricular System (Lateral, Third, and Fourth Ventricles)", system: "Head & Neuro", short: "Ventricles" },
+  { id: "br-298", name: "Cerebellum and Cerebellar Peduncles", system: "Head & Neuro", short: "Cerebellum" },
+  { id: "br-299", name: "Brainstem (Midbrain, Pons, Medulla Oblongata)", system: "Head & Neuro", short: "Brainstem" },
+  { id: "br-300", name: "Pituitary Gland and Sella Turcica", system: "Endocrine", short: "Pituitary / Sella" },
+  { id: "br-301", name: "Cavernous Sinus", system: "Head & Neuro" },
+  { id: "br-302", name: "Pineal Gland and Quadrigeminal Cistern", system: "Head & Neuro", short: "Pineal" },
+  { id: "br-303", name: "Circle of Willis and Intracranial Arterial Circulation", system: "Cardiovascular", short: "Circle of Willis" },
+  { id: "br-304", name: "Dural Venous Sinuses (Superior Sagittal, Transverse, Sigmoid)", system: "Cardiovascular", short: "Dural Sinuses" },
+  { id: "br-305", name: "Meninges and Extra-Axial Spaces (Subarachnoid, Subdural, Epidural)", system: "Head & Neuro", short: "Meninges" },
+  { id: "br-306", name: "Cranial Nerves (CN I–XII)", system: "Head & Neuro", short: "Cranial Nerves" },
+  { id: "br-307", name: "Cerebellopontine Angle (CPA) and Internal Auditory Canal (IAC)", system: "Head & Neuro", short: "CPA / IAC" },
+
+  // 12. Otologic & Temporal Bone Regions
+  { id: "br-308", name: "External Auditory Canal and Tympanic Membrane", system: "ENT & Airway", short: "EAC" },
+  { id: "br-309", name: "Middle Ear Cavity and Auditory Ossicles", system: "ENT & Airway", short: "Middle Ear" },
+  { id: "br-310", name: "Inner Ear (Cochlea, Vestibule, Semicircular Canals)", system: "ENT & Airway", short: "Inner Ear" },
+  { id: "br-311", name: "Mastoid Air Cells and Petrous Temporal Bone", system: "ENT & Airway", short: "Mastoid" },
+
+  // 13. Specialized Vascular, Plexus, Colorectal & Obstetric Regions
+  { id: "br-312", name: "Carotid and Vertebral Arteries (Extracranial)", system: "Cardiovascular", short: "Carotid / Vertebral" },
+  { id: "br-313", name: "Pulmonary Arteries and Pulmonary Veins", system: "Cardiovascular", short: "Pulmonary Vessels" },
+  { id: "br-314", name: "Superior Vena Cava and Brachiocephalic Veins", system: "Cardiovascular", short: "SVC" },
+  { id: "br-315", name: "Aortoiliac Bifurcation and Common Iliac Arteries", system: "Cardiovascular", short: "Aortoiliac" },
+  { id: "br-316", name: "Femoral, Popliteal, and Tibial Arterial Tree", system: "Cardiovascular", short: "Lower Limb Arteries" },
+  { id: "br-317", name: "Upper and Lower Extremity Deep Venous System (DVT Survey)", system: "Cardiovascular", short: "Deep Veins" },
+  { id: "br-318", name: "Brachial Plexus", system: "Peripheral Nerve", short: "Brachial Plexus" },
+  { id: "br-319", name: "Lumbosacral Plexus", system: "Peripheral Nerve", short: "Lumbosacral Plexus" },
+  { id: "br-320", name: "Rectum and Mesorectum", system: "Colorectal", short: "Rectum" },
+  { id: "br-321", name: "Bone Marrow and Hematopoietic System", system: "Hemic & Lymphatic", short: "Bone Marrow" },
+  { id: "br-322", name: "Gravid Uterus, Placenta, and Fetal Anatomy", system: "Gynecology", short: "Obstetric / Fetal" },
+  { id: "br-323", name: "Subclavian and Axillary Vasculature", system: "Cardiovascular", short: "Subclavian Vessels" },
+  { id: "br-324", name: "Mesenteric Arterial and Venous Arcade (SMA / IMA / SMV)", system: "Cardiovascular", short: "Mesenteric Vessels" },
+  { id: "br-325", name: "Thymus and Anterior Mediastinal Fat Pad", system: "Thoracic", short: "Thymus" },
 ] as const;
 
 /**
  * Returns matching body regions and ghost completion for a given user query.
  */
-export function getBodyRegionMatches(query: string, maxResults = 8): {
+export function getBodyRegionMatches(query: string, maxResults = 325): {
   matches: BodyRegionItem[];
   ghostSuggestion: string | null;
 } {

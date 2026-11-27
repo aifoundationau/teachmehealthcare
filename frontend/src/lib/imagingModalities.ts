@@ -212,12 +212,116 @@ export const IMAGING_MODALITIES: readonly ImagingModalityItem[] = [
   { id: "mod-168", name: "Radioluminescence Microscopy", short: "RLM", category: "Molecular", apiBucket: "other" },
   { id: "mod-169", name: "Bioluminescence Imaging (BLI)", short: "BLI", category: "Molecular", apiBucket: "other" },
   { id: "mod-170", name: "X-ray Fluorescence Imaging (XFI)", short: "XFI", category: "Molecular", apiBucket: "xray" },
+
+  // 16. Extended Plain Radiography, Dental & Specialized X-Ray
+  { id: "mod-171", name: "Computed Radiography (CR)", short: "CR", category: "Radiography", apiBucket: "xray" },
+  { id: "mod-172", name: "Direct Digital Radiography (DR)", short: "DR", category: "Radiography", apiBucket: "xray" },
+  { id: "mod-173", name: "Portable / Mobile Radiography", short: "Mobile X-ray", category: "Radiography", apiBucket: "xray" },
+  { id: "mod-174", name: "Orthopantomography (OPG / Panoramic Dental X-ray)", short: "OPG", category: "Radiography", apiBucket: "xray" },
+  { id: "mod-175", name: "Cephalometric Radiography", short: "Ceph", category: "Radiography", apiBucket: "xray" },
+  { id: "mod-176", name: "Chest Radiography (CXR - PA/AP/Lateral)", short: "CXR", category: "Radiography", apiBucket: "xray" },
+  { id: "mod-177", name: "Skeletal Survey Radiography", short: "Skeletal Survey", category: "Radiography", apiBucket: "xray" },
+  { id: "mod-178", name: "Long-Length / EOS Slot-Scanning Radiography", short: "EOS", category: "Radiography", apiBucket: "xray" },
+
+  // 17. Extended Fluoroscopy & Contrast Studies
+  { id: "mod-179", name: "C-Arm Mobile Fluoroscopy", short: "C-Arm", category: "Fluoroscopy", apiBucket: "xray" },
+  { id: "mod-180", name: "Biplane Fluoroscopy", short: "Biplane Fluoro", category: "Fluoroscopy", apiBucket: "xray" },
+  { id: "mod-181", name: "Barium Swallow / Esophagram", short: "Esophagram", category: "Fluoroscopy", apiBucket: "xray" },
+  { id: "mod-182", name: "Upper Gastrointestinal (UGI) Series", short: "UGI Series", category: "Fluoroscopy", apiBucket: "xray" },
+  { id: "mod-183", name: "Small Bowel Follow-Through (SBFT)", short: "SBFT", category: "Fluoroscopy", apiBucket: "xray" },
+  { id: "mod-184", name: "Barium Enema (Lower GI Series)", short: "Barium Enema", category: "Fluoroscopy", apiBucket: "xray" },
+  { id: "mod-185", name: "Voiding Cystourethrogram (VCUG)", short: "VCUG", category: "Fluoroscopy", apiBucket: "xray" },
+  { id: "mod-186", name: "Retrograde Urethrography (RUG)", short: "RUG", category: "Fluoroscopy", apiBucket: "xray" },
+  { id: "mod-187", name: "Hysterosalpingography (HSG)", short: "HSG", category: "Fluoroscopy", apiBucket: "xray" },
+  { id: "mod-188", name: "Fluoroscopic Myelography", short: "Myelography", category: "Fluoroscopy", apiBucket: "xray" },
+  { id: "mod-189", name: "Endoscopic Retrograde Cholangiopancreatography (ERCP)", short: "ERCP", category: "Fluoroscopy", apiBucket: "xray" },
+  { id: "mod-190", name: "Percutaneous Transhepatic Cholangiography (PTC)", short: "PTC", category: "Interventional", apiBucket: "xray" },
+  { id: "mod-191", name: "Fluoroscopic Arthrography", short: "Arthrography", category: "Fluoroscopy", apiBucket: "xray" },
+  { id: "mod-192", name: "Sialography", short: "Sialography", category: "Fluoroscopy", apiBucket: "xray" },
+  { id: "mod-193", name: "Dacryocystography", short: "DCG", category: "Fluoroscopy", apiBucket: "xray" },
+  { id: "mod-194", name: "Fistulography / Sinography", short: "Sinography", category: "Fluoroscopy", apiBucket: "xray" },
+  { id: "mod-195", name: "Discography", short: "Discography", category: "Fluoroscopy", apiBucket: "xray" },
+  { id: "mod-196", name: "Lymphangiography", short: "Lymphangiography", category: "Angiography", apiBucket: "xray" },
+  { id: "mod-197", name: "Galactography / Ductography", short: "Ductography", category: "Mammography", apiBucket: "xray" },
+
+  // 18. Extended Densitometry
+  { id: "mod-198", name: "Quantitative Computed Tomography (QCT) Densitometry", short: "QCT", category: "Densitometry", apiBucket: "ct" },
+  { id: "mod-199", name: "Peripheral Quantitative Computed Tomography (pQCT)", short: "pQCT", category: "Densitometry", apiBucket: "ct" },
+  { id: "mod-200", name: "Quantitative Ultrasound (QUS) Bone Densitometry", short: "QUS", category: "Densitometry", apiBucket: "ultrasound" },
+
+  // 19. Extended Computed Tomography (CT)
+  { id: "mod-201", name: "Low-Dose Computed Tomography (LDCT)", short: "LDCT", category: "Computed Tomography", apiBucket: "ct" },
+  { id: "mod-202", name: "Four-Dimensional Computed Tomography (4D-CT)", short: "4D-CT", category: "Computed Tomography", apiBucket: "ct" },
+  { id: "mod-203", name: "Electron-Beam Computed Tomography (EBCT)", short: "EBCT", category: "Computed Tomography", apiBucket: "ct" },
+  { id: "mod-204", name: "CT Pulmonary Angiography (CTPA)", short: "CTPA", category: "Computed Tomography", apiBucket: "ct" },
+  { id: "mod-205", name: "Coronary CT Angiography (CCTA)", short: "CCTA", category: "Computed Tomography", apiBucket: "ct" },
+  { id: "mod-206", name: "CT Urography (CTU)", short: "CTU", category: "Computed Tomography", apiBucket: "ct" },
+  { id: "mod-207", name: "CT Myelography", short: "CT Myelo", category: "Computed Tomography", apiBucket: "ct" },
+  { id: "mod-208", name: "CT Arthrography", short: "CT Arthro", category: "Computed Tomography", apiBucket: "ct" },
+  { id: "mod-209", name: "CT Venography (CTV)", short: "CTV", category: "Computed Tomography", apiBucket: "ct" },
+  { id: "mod-210", name: "CT Cisternography", short: "CT Cisterno", category: "Computed Tomography", apiBucket: "ct" },
+  { id: "mod-211", name: "Micro-Computed Tomography (Micro-CT)", short: "Micro-CT", category: "Computed Tomography", apiBucket: "ct" },
+  { id: "mod-212", name: "Portable / Mobile Head CT", short: "Mobile CT", category: "Computed Tomography", apiBucket: "ct" },
+  { id: "mod-213", name: "Intraoperative O-Arm / Cone-Beam CT", short: "O-Arm CBCT", category: "Interventional", apiBucket: "ct" },
+
+  // 20. Extended Magnetic Resonance Imaging (MRI)
+  { id: "mod-214", name: "Multiparametric MRI (mpMRI)", short: "mpMRI", category: "Magnetic Resonance", apiBucket: "mri" },
+  { id: "mod-215", name: "Quantitative Susceptibility Mapping (QSM)", short: "QSM", category: "Magnetic Resonance", apiBucket: "mri" },
+  { id: "mod-216", name: "Magnetization Transfer Imaging (MTI)", short: "MTI", category: "Magnetic Resonance", apiBucket: "mri" },
+  { id: "mod-217", name: "T1 / T2 / T1-rho Parametric Mapping MRI", short: "Parametric MRI", category: "Magnetic Resonance", apiBucket: "mri" },
+  { id: "mod-218", name: "4D Flow MRI (Phase-Contrast Velocimetry)", short: "4D Flow MRI", category: "Magnetic Resonance", apiBucket: "mri" },
+  { id: "mod-219", name: "MR Neurography (MRN)", short: "MRN", category: "Magnetic Resonance", apiBucket: "mri" },
+  { id: "mod-220", name: "MR Arthrography (MRA-Joint)", short: "MR Arthro", category: "Magnetic Resonance", apiBucket: "mri" },
+  { id: "mod-221", name: "MR Defecography", short: "MR Defeco", category: "Magnetic Resonance", apiBucket: "mri" },
+  { id: "mod-222", name: "Fetal Magnetic Resonance Imaging (Fetal MRI)", short: "Fetal MRI", category: "Magnetic Resonance", apiBucket: "mri" },
+  { id: "mod-223", name: "Whole-Body Magnetic Resonance Imaging (WB-MRI)", short: "WB-MRI", category: "Magnetic Resonance", apiBucket: "mri" },
+  { id: "mod-224", name: "Cine / Real-Time MRI", short: "Cine MRI", category: "Magnetic Resonance", apiBucket: "mri" },
+  { id: "mod-225", name: "Stress Perfusion Cardiac MRI", short: "Stress CMR", category: "Magnetic Resonance", apiBucket: "mri" },
+  { id: "mod-226", name: "Late Gadolinium Enhancement (LGE) Cardiac MRI", short: "LGE CMR", category: "Magnetic Resonance", apiBucket: "mri" },
+  { id: "mod-227", name: "Synthetic Magnetic Resonance Imaging", short: "Synthetic MRI", category: "Magnetic Resonance", apiBucket: "mri" },
+
+  // 21. Extended Ultrasound & Echocardiography
+  { id: "mod-228", name: "Focused Assessment with Sonography for Trauma (FAST / eFAST)", short: "eFAST", category: "Ultrasound", apiBucket: "ultrasound" },
+  { id: "mod-229", name: "Lung Ultrasound (LUS)", short: "LUS", category: "Ultrasound", apiBucket: "ultrasound" },
+  { id: "mod-230", name: "Musculoskeletal Ultrasound (MSK US)", short: "MSK US", category: "Ultrasound", apiBucket: "ultrasound" },
+  { id: "mod-231", name: "Stress Echocardiography", short: "Stress Echo", category: "Ultrasound", apiBucket: "ultrasound" },
+  { id: "mod-232", name: "3D / 4D Echocardiography", short: "3D/4D Echo", category: "Ultrasound", apiBucket: "ultrasound" },
+  { id: "mod-233", name: "Speckle-Tracking / Strain Echocardiography", short: "Strain Echo", category: "Ultrasound", apiBucket: "ultrasound" },
+  { id: "mod-234", name: "Fetal Echocardiography", short: "Fetal Echo", category: "Ultrasound", apiBucket: "ultrasound" },
+  { id: "mod-235", name: "Transient Elastography (FibroScan)", short: "FibroScan", category: "Ultrasound", apiBucket: "ultrasound" },
+  { id: "mod-236", name: "Ultrafast / Super-Resolution Ultrasound Localization Microscopy (ULM)", short: "ULM", category: "Ultrasound", apiBucket: "ultrasound" },
+  { id: "mod-237", name: "Carotid & Venous Duplex Sonography", short: "Vascular Duplex", category: "Ultrasound", apiBucket: "ultrasound" },
+
+  // 22. Extended Nuclear Medicine & Radiotracer PET/SPECT
+  { id: "mod-238", name: "Three-Phase Bone Scintigraphy", short: "Bone Scan", category: "Nuclear Medicine", apiBucket: "other" },
+  { id: "mod-239", name: "Ventilation-Perfusion (V/Q) Lung Scintigraphy", short: "V/Q Scan", category: "Nuclear Medicine", apiBucket: "other" },
+  { id: "mod-240", name: "Hepatobiliary (HIDA) Cholescintigraphy", short: "HIDA Scan", category: "Nuclear Medicine", apiBucket: "other" },
+  { id: "mod-241", name: "Myocardial Perfusion Scintigraphy (SPECT MPI / MIBI)", short: "MPI / MIBI", category: "Nuclear Medicine", apiBucket: "other" },
+  { id: "mod-242", name: "Dopamine Transporter SPECT (DaTscan)", short: "DaTscan", category: "Nuclear Medicine", apiBucket: "other" },
+  { id: "mod-243", name: "Renal Scintigraphy (MAG3 / DTPA / DMSA)", short: "Renal Scan", category: "Nuclear Medicine", apiBucket: "other" },
+  { id: "mod-244", name: "Parathyroid Scintigraphy (Tc-99m Sestamibi)", short: "Parathyroid Scan", category: "Nuclear Medicine", apiBucket: "other" },
+  { id: "mod-245", name: "Somatostatin Receptor Scintigraphy (Octreoscan)", short: "Octreoscan", category: "Nuclear Medicine", apiBucket: "other" },
+  { id: "mod-246", name: "MIBG Scintigraphy", short: "MIBG Scan", category: "Nuclear Medicine", apiBucket: "other" },
+  { id: "mod-247", name: "Gastric Emptying Scintigraphy", short: "GES", category: "Nuclear Medicine", apiBucket: "other" },
+  { id: "mod-248", name: "Tagged WBC / RBC Scintigraphy", short: "WBC/RBC Scan", category: "Nuclear Medicine", apiBucket: "other" },
+  { id: "mod-249", name: "FDG Positron Emission Tomography (FDG-PET)", short: "FDG-PET", category: "Nuclear Medicine", apiBucket: "other" },
+  { id: "mod-250", name: "PSMA / DOTATATE / Amyloid / Tau / F-DOPA PET", short: "Targeted PET", category: "Nuclear Medicine", apiBucket: "other" },
+
+  // 23. Extended Optical, Video Endoscopy & Surface Modalities
+  { id: "mod-251", name: "Ultra-Widefield Retinal Imaging (UWF)", short: "UWF", category: "Optical & Ophthalmic", apiBucket: "other" },
+  { id: "mod-252", name: "Slit-Lamp Biomicroscopy Photography", short: "Slit-Lamp", category: "Optical & Ophthalmic", apiBucket: "other" },
+  { id: "mod-253", name: "Total Body Photography (TBP / Mole Mapping)", short: "TBP", category: "Dermatology", apiBucket: "other" },
+  { id: "mod-254", name: "Bronchoscopy Video Imaging", short: "Bronchoscopy", category: "Endoscopy", apiBucket: "other" },
+  { id: "mod-255", name: "Cystoscopy & Ureteroscopy Imaging", short: "Cystoscopy", category: "Endoscopy", apiBucket: "other" },
+  { id: "mod-256", name: "Colposcopy & Hysteroscopy Imaging", short: "Colpo/Hystero", category: "Endoscopy", apiBucket: "other" },
+  { id: "mod-257", name: "Laparoscopy, Thoracoscopy & Arthroscopy Imaging", short: "Minimally Invasive Video", category: "Endoscopy", apiBucket: "other" },
+  { id: "mod-258", name: "Videolaryngoscopy & Laryngeal Stroboscopy", short: "Stroboscopy", category: "Endoscopy", apiBucket: "other" },
 ] as const;
 
 /**
  * Returns matching modalities and ghost completion for a given user query.
  */
-export function getModalityMatches(query: string, maxResults = 8): {
+export function getModalityMatches(query: string, maxResults = 258): {
   matches: ImagingModalityItem[];
   ghostSuggestion: string | null;
 } {

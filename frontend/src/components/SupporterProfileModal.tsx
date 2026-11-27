@@ -22,6 +22,16 @@ import {
 import { UserProfile, logOutUser, saveSupporterToFirestore, APP_TAG } from "@/lib/firebase";
 import { apiFetch } from "@/lib/api";
 import { writeStorage } from "@/lib/storage";
+import {
+  MAX_CONTRIBUTION_AUD,
+  MIN_CONTRIBUTION_AUD,
+  audToUsd,
+  formatAud,
+  formatUsd,
+  parseWholeAmount,
+} from "@/lib/money";
+import { useCurrency } from "@/lib/useCurrency";
+import { AudPrice, CurrencyDisclaimer } from "@/components/AudPrice";
 
 interface SupporterProfileModalProps {
   isOpen: boolean;
@@ -64,13 +74,18 @@ export default function SupporterProfileModal({
     }
   }, [isOpen, focusPayment, user]);
 
-  // Stripe contribution state
+  // Stripe contribution state. Amounts are whole AUD; a fractional custom amount is rounded up.
   const [selectedAmount, setSelectedAmount] = useState<number>(25);
   const [customAmount, setCustomAmount] = useState<string>("");
   const [isStripeLoading, setIsStripeLoading] = useState(false);
   const [stripeMessage, setStripeMessage] = useState<string | null>(null);
+  const currency = useCurrency();
 
   if (!isOpen) return null;
+
+  const customWhole = parseWholeAmount(customAmount);
+  const contributionAud = customAmount.trim() ? customWhole : selectedAmount;
+  const customWasRounded = customWhole !== null && customWhole !== Number(customAmount.trim());
 
   const handleSaveDetails = async () => {
     setIsSaving(true);
@@ -133,21 +148,21 @@ export default function SupporterProfileModal({
   };
 
   const handleStripeContribution = async () => {
-    const amount = customAmount ? parseFloat(customAmount) : selectedAmount;
-    if (!Number.isFinite(amount) || amount < 5 || amount > 10000) {
-      setStripeMessage("Please enter an amount between $5 and $10,000 AUD.");
+    const amount = contributionAud;
+    if (amount === null || amount < MIN_CONTRIBUTION_AUD || amount > MAX_CONTRIBUTION_AUD) {
+      setStripeMessage(
+        `Please enter a whole-dollar amount between ${formatAud(MIN_CONTRIBUTION_AUD)} and ${formatAud(MAX_CONTRIBUTION_AUD)}.`
+      );
       return;
     }
 
     setIsStripeLoading(true);
     setStripeMessage(null);
     try {
-      const amountCents = Math.round(amount * 100);
-
       const response = await apiFetch("/supporter/create-checkout-session", {
         method: "POST",
         body: JSON.stringify({
-          amount_cents: amountCents,
+          amount_aud: amount,
           currency: "aud",
           supporter_name: user.fullName,
           supporter_email: user.email,
@@ -281,7 +296,7 @@ export default function SupporterProfileModal({
                     </div>
                   </div>
                   <span className="text-xs font-mono px-2 py-0.5 rounded bg-black/40 border border-[#253346] text-cyan-400">
-                    AUD $
+                    AUD$
                   </span>
                 </div>
 
@@ -304,7 +319,7 @@ export default function SupporterProfileModal({
                           : "bg-[#121a24] text-gray-300 border-[#253346] hover:border-gray-400"
                       }`}
                     >
-                      ${amt} AUD
+                      <AudPrice aud={amt} currency={currency} audClassName="font-bold" />
                     </button>
                   ))}
                 </div>
@@ -312,10 +327,15 @@ export default function SupporterProfileModal({
                 <div className="flex items-center gap-2 pt-1">
                   <input
                     type="number"
-                    placeholder="Custom Amount ($ AUD)"
+                    inputMode="numeric"
+                    min={MIN_CONTRIBUTION_AUD}
+                    max={MAX_CONTRIBUTION_AUD}
+                    step={1}
+                    placeholder="Custom whole amount (AUD$)"
                     value={customAmount}
                     onChange={(e) => setCustomAmount(e.target.value)}
-                    className="flex-1 bg-[#121a24] border border-[#253346] rounded-lg px-3 py-2 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-rose-500"
+                    aria-label="Custom contribution in whole Australian dollars"
+                    className="flex-1 min-w-0 bg-[#121a24] border border-[#253346] rounded-lg px-3 py-2 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-rose-500"
                   />
                   <button
                     type="button"
@@ -324,9 +344,29 @@ export default function SupporterProfileModal({
                     className="py-2 px-5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold rounded-lg text-xs transition-all flex items-center gap-2 shadow-lg disabled:opacity-50"
                   >
                     <CreditCard className="w-4 h-4" />
-                    {isStripeLoading ? "Redirecting to Stripe..." : `Contribute $${customAmount || selectedAmount} AUD`}
+                    {isStripeLoading
+                      ? "Redirecting to Stripe..."
+                      : contributionAud === null
+                        ? "Contribute"
+                        : `Contribute ${formatAud(contributionAud)}`}
                   </button>
                 </div>
+
+                {customWasRounded && contributionAud !== null && (
+                  <p className="text-[11px] text-cyan-300">
+                    We only charge whole dollars, so this is rounded up to {formatAud(contributionAud)}.
+                  </p>
+                )}
+
+                {currency.showUsd && currency.usd && contributionAud !== null && (
+                  <p className="text-[11px] text-gray-400">
+                    You will be charged{" "}
+                    <strong className="text-white">{formatAud(contributionAud)}</strong> (about{" "}
+                    {formatUsd(audToUsd(contributionAud, currency.usd.usdPerAud))}; estimate only).
+                  </p>
+                )}
+
+                <CurrencyDisclaimer currency={currency} />
 
                 {stripeMessage && (
                   <p className="text-[11px] text-amber-300 bg-amber-950/40 p-2.5 rounded border border-amber-800/40">

@@ -5,7 +5,6 @@ import sharp from "sharp";
 import { env } from "./env";
 import { ApiError } from "./http";
 
-const IMGBB_UPLOAD_URL = "https://api.imgbb.com/1/upload";
 const SUPPORTED_FORMATS = ["jpeg", "png", "webp"] as const;
 type SupportedFormat = (typeof SUPPORTED_FORMATS)[number];
 
@@ -22,7 +21,7 @@ export async function stripImageMetadata(bytes: Buffer, filename: string): Promi
   if (isDicom(bytes, filename)) {
     throw new ApiError(
       400,
-      "DICOM files can't be hosted on ImgBB. Export the image as PNG or JPEG with patient details removed, then upload that.",
+      "DICOM files can't be hosted directly. Export the image as PNG or JPEG with patient details removed, then upload that.",
     );
   }
 
@@ -57,13 +56,13 @@ export async function uploadToImgbb(data: Buffer, name: string): Promise<{ url: 
   let body: { success?: boolean; data?: { url: string; thumb?: { url: string } }; error?: { message?: string } } | null =
     null;
   try {
-    const res = await fetch(IMGBB_UPLOAD_URL, { method: "POST", body: form, signal: AbortSignal.timeout(60_000) });
+    const res = await fetch(env.imgbbUploadUrl, { method: "POST", body: form, signal: AbortSignal.timeout(60_000) });
     body = await res.json().catch(() => null);
   } catch (err) {
     console.error("[imgbb] Upload request failed:", err);
   }
   if (!body?.success || !body.data) {
-    throw new ApiError(502, `Image upload to ImgBB failed${body?.error?.message ? `: ${body.error.message}` : "."}`);
+    throw new ApiError(502, `Image upload failed${body?.error?.message ? `: ${body.error.message}` : "."}`);
   }
   return { url: body.data.url, thumbUrl: body.data.thumb?.url ?? body.data.url };
 }

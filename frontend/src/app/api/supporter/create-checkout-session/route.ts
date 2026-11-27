@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { AUD_INVOICE_DISCLAIMER, MAX_CONTRIBUTION_AUD, MIN_CONTRIBUTION_AUD, roundUpWhole } from "@/lib/money";
 import { optionalUser } from "@/server/auth";
 import { APP_TAG, env } from "@/server/env";
 import { ApiError, json, parseJson, route } from "@/server/http";
@@ -7,10 +8,17 @@ import { lowercaseEnum, optionalText } from "@/server/validation";
 
 export const dynamic = "force-dynamic";
 
-/** Limits from data-contracts.md, Domain 6. */
+/**
+ * Limits from data-contracts.md, Domain 6. Every charge is in AUD and in whole dollars:
+ * a fractional amount is rounded up to the next dollar before the range check.
+ */
 const checkoutSchema = z.object({
-  amount_cents: z.number().int().min(500).max(1_000_000).default(1500),
-  currency: lowercaseEnum(["aud", "usd", "eur", "gbp", "nzd"]).default("aud"),
+  amount_aud: z
+    .number()
+    .positive()
+    .transform(roundUpWhole)
+    .pipe(z.number().int().min(MIN_CONTRIBUTION_AUD).max(MAX_CONTRIBUTION_AUD)),
+  currency: lowercaseEnum(["aud"]).default("aud"),
   supporter_name: optionalText(255),
   supporter_email: z.email().nullish(),
   comments: optionalText(2000),
@@ -33,17 +41,25 @@ export const POST = route(async (req) => {
   const params = new URLSearchParams({
     "payment_method_types[0]": "card",
     mode: "payment",
-    "line_items[0][price_data][currency]": body.currency,
-    "line_items[0][price_data][unit_amount]": String(body.amount_cents),
+    "line_items[0][price_data][currency]": "aud",
+    // Whole dollars, so the cent amount always ends in 00.
+    "line_items[0][price_data][unit_amount]": String(body.amount_aud * 100),
     "line_items[0][price_data][product_data][name]": `TeachMeHealth Supporter Contribution - ${APP_TAG.toUpperCase()}`,
-    "line_items[0][price_data][product_data][description]": "Supporting open medical education & health AI learning.",
+    "line_items[0][price_data][product_data][description]":
+      "Supporting open medical education & health AI learning. Charged and invoiced in Australian Dollars (AUD).",
     "line_items[0][quantity]": "1",
+    // Stripe's Adaptive Pricing would let overseas customers pay in their own currency;
+    // all invoices must be in AUD, so it is switched off for every session.
+    "adaptive_pricing[enabled]": "false",
+    "custom_text[submit][message]": AUD_INVOICE_DISCLAIMER,
     success_url: `${origin}/?supporter_status=success`,
     cancel_url: `${origin}/?supporter_status=cancelled`,
     "metadata[app_tag]": APP_TAG,
     "metadata[role]": "supporter",
     "metadata[user_id]": user ? String(user.id) : "anonymous",
     "metadata[user_name]": name,
+    "metadata[amount_aud]": String(body.amount_aud),
+    "metadata[invoice_currency]": "AUD",
     // Stripe metadata values are capped at 500 characters.
     "metadata[comments]": (body.comments ?? "").slice(0, 500),
   });
