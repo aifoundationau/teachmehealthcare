@@ -4,19 +4,25 @@ import React, { useState, useRef } from "react";
 import {
   ZoomIn,
   ZoomOut,
-  RotateCw,
   Sun,
   Contrast as ContrastIcon,
-  Ruler,
-  Eye,
-  EyeOff,
-  Maximize2,
   RefreshCw,
   Tag,
   Crosshair,
-  Pencil
+  Pencil,
+  Target,
+  Eye,
+  EyeOff,
+  Award,
+  RotateCcw
 } from "lucide-react";
-import { MedicalScanItem, Annotation } from "@/lib/medicalData";
+import { MedicalScanItem } from "@/lib/medicalData";
+import {
+  extractGroundTruthTargets,
+  normalizeStudentSelection,
+  evaluatePathologyChallenge,
+  type PathologyChallengeEvaluation,
+} from "@/lib/pathologyChallenge";
 
 interface DiagnosticViewerProps {
   scan: MedicalScanItem;
@@ -43,14 +49,34 @@ export default function DiagnosticViewer({ scan }: DiagnosticViewerProps) {
   // True only while the mouse button is held down during a measurement.
   const [isMeasuring, setIsMeasuring] = useState(false);
 
-  const stageRef = useRef<HTMLDivElement>(null);
+  // Spot-the-Pathology Exam Mode state
+  const [isExamMode, setIsExamMode] = useState(false);
+  const [isDrawingBox, setIsDrawingBox] = useState(false);
+  const [boxDraft, setBoxDraft] = useState<{
+    start: { x: number; y: number } | null;
+    current: { x: number; y: number } | null;
+  }>({ start: null, current: null });
+  const [examEvaluation, setExamEvaluation] = useState<PathologyChallengeEvaluation | null>(null);
+  const [revealGroundTruth, setRevealGroundTruth] = useState(false);
 
-  // Automatically reset to fill the middle box whenever active scan changes
+  const stageRef = useRef<HTMLDivElement>(null);
+  const innerStageRef = useRef<HTMLDivElement>(null);
+
+  const groundTruthTargets = React.useMemo(
+    () => extractGroundTruthTargets(scan),
+    [scan],
+  );
+
+  // Automatically reset viewport and any prior exam attempt whenever active scan changes
   React.useEffect(() => {
     setZoom(1);
     setPan({ x: 0, y: 0 });
     setIsRulerActive(false);
     setCustomRuler({ start: null, current: null, distanceMm: null });
+    setIsDrawingBox(false);
+    setBoxDraft({ start: null, current: null });
+    setExamEvaluation(null);
+    setRevealGroundTruth(false);
   }, [scan.id, scan.image]);
 
   // Mouse wheel zoom. React's onWheel is passive, so preventDefault() there can't stop the
@@ -67,16 +93,34 @@ export default function DiagnosticViewer({ scan }: DiagnosticViewerProps) {
     return () => stage.removeEventListener("wheel", handleWheel);
   }, []);
 
-  // Pan / Drag handlers
+  const getNormalizedCoords = (e: React.MouseEvent): { x: number; y: number } | null => {
+    const el = innerStageRef.current ?? stageRef.current;
+    if (!el) return null;
+    const rect = el.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return null;
+    const x = Math.min(100, Math.max(0, ((e.clientX - rect.left) / rect.width) * 100));
+    const y = Math.min(100, Math.max(0, ((e.clientY - rect.top) / rect.height) * 100));
+    return { x, y };
+  };
+
+  // Pan / Drag / Ruler / Exam Mode bounding-box handlers
   const handleMouseDown = (e: React.MouseEvent) => {
+    if (isExamMode) {
+      const coords = getNormalizedCoords(e);
+      if (!coords) return;
+      setBoxDraft({ start: coords, current: coords });
+      setExamEvaluation(null);
+      setRevealGroundTruth(false);
+      setIsDrawingBox(true);
+      return;
+    }
+
     if (isRulerActive) {
-      if (!stageRef.current) return;
-      const rect = stageRef.current.getBoundingClientRect();
-      const clickX = ((e.clientX - rect.left) / rect.width) * 100;
-      const clickY = ((e.clientY - rect.top) / rect.height) * 100;
+      const coords = getNormalizedCoords(e);
+      if (!coords) return;
       setCustomRuler({
-        start: { x: clickX, y: clickY },
-        current: { x: clickX, y: clickY },
+        start: coords,
+        current: coords,
         distanceMm: 0,
       });
       setIsMeasuring(true);
@@ -88,17 +132,24 @@ export default function DiagnosticViewer({ scan }: DiagnosticViewerProps) {
   };
 
   const handleMouseMove = (e: React.MouseEvent) => {
+    if (isExamMode) {
+      if (!isDrawingBox || !boxDraft.start) return;
+      const coords = getNormalizedCoords(e);
+      if (!coords) return;
+      setBoxDraft((prev) => ({ ...prev, current: coords }));
+      return;
+    }
+
     if (isRulerActive) {
-      if (!isMeasuring || !customRuler.start || !stageRef.current) return;
-      const rect = stageRef.current.getBoundingClientRect();
-      const currentX = ((e.clientX - rect.left) / rect.width) * 100;
-      const currentY = ((e.clientY - rect.top) / rect.height) * 100;
-      const dx = (currentX - customRuler.start.x) * 2.8; // scale calibration to mm
-      const dy = (currentY - customRuler.start.y) * 2.8;
+      if (!isMeasuring || !customRuler.start) return;
+      const coords = getNormalizedCoords(e);
+      if (!coords) return;
+      const dx = (coords.x - customRuler.start.x) * 2.8; // scale calibration to mm
+      const dy = (coords.y - customRuler.start.y) * 2.8;
       const dist = Math.round(Math.sqrt(dx * dx + dy * dy));
       setCustomRuler((prev) => ({
         ...prev,
-        current: { x: currentX, y: currentY },
+        current: coords,
         distanceMm: dist,
       }));
       return;
@@ -112,8 +163,46 @@ export default function DiagnosticViewer({ scan }: DiagnosticViewerProps) {
   };
 
   const handleMouseUp = () => {
+    if (isExamMode && isDrawingBox && boxDraft.start && boxDraft.current) {
+      const primary = groundTruthTargets[0];
+      const defaultSize = primary
+        ? {
+            width: Math.max(12, primary.box.xMax - primary.box.xMin),
+            height: Math.max(12, primary.box.yMax - primary.box.yMin),
+          }
+        : { width: 24, height: 20 };
+      const studentBox = normalizeStudentSelection(boxDraft.start, boxDraft.current, defaultSize);
+      const evaluation = evaluatePathologyChallenge(studentBox, groundTruthTargets);
+      setExamEvaluation(evaluation);
+      setRevealGroundTruth(true);
+      setIsDrawingBox(false);
+      return;
+    }
+
+    setIsDrawingBox(false);
     setIsDragging(false);
     setIsMeasuring(false);
+  };
+
+  const toggleExamMode = () => {
+    setIsExamMode((prev) => {
+      const next = !prev;
+      if (next) {
+        setIsRulerActive(false);
+      }
+      setIsDrawingBox(false);
+      setBoxDraft({ start: null, current: null });
+      setExamEvaluation(null);
+      setRevealGroundTruth(false);
+      return next;
+    });
+  };
+
+  const resetExamAttempt = () => {
+    setIsDrawingBox(false);
+    setBoxDraft({ start: null, current: null });
+    setExamEvaluation(null);
+    setRevealGroundTruth(false);
   };
 
   const handleReset = () => {
@@ -126,7 +215,12 @@ export default function DiagnosticViewer({ scan }: DiagnosticViewerProps) {
     setShowAnnotations(true);
     setIsRulerActive(false);
     setCustomRuler({ start: null, current: null, distanceMm: null });
+    resetExamAttempt();
   };
+
+  // In Exam Mode, faculty ellipses, arrows, and finding spoilers stay hidden until graded/revealed.
+  const showFacultyVectors = isExamMode ? revealGroundTruth : showOverlay;
+  const showFacultyLabels = isExamMode ? revealGroundTruth : showAnnotations;
 
   // On-image label: the scan's primary finding, e.g. "Lower Lobe Opacity / Infiltration".
   const [labelMain, labelSub] = (scan.annotations[0]?.label ?? "").split(" / ");
@@ -144,8 +238,24 @@ export default function DiagnosticViewer({ scan }: DiagnosticViewerProps) {
           </span>
         </div>
 
-        {/* Diagnostic Metadata Pill */}
+        {/* Diagnostic Metadata Pill & Exam Mode Toggle */}
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            data-agent-id="exam-mode-header-btn"
+            data-testid="exam-mode-header-btn"
+            aria-label="Toggle Spot-the-Pathology Exam Mode"
+            onClick={toggleExamMode}
+            className={`flex items-center gap-1.5 px-2.5 py-0.5 rounded text-[11px] font-semibold border transition-colors ${
+              isExamMode
+                ? "bg-amber-600/30 text-amber-200 border-amber-500/60 shadow-sm"
+                : "bg-[#182332] hover:bg-[#223145] text-gray-300 border-[#223145]"
+            }`}
+            title="Hide faculty clues and spot pathology via IoU heatmap grading"
+          >
+            <Target className="w-3.5 h-3.5 text-amber-400" />
+            <span>{isExamMode ? "Exam Mode: ON" : "Exam Mode"}</span>
+          </button>
           <span className="text-[11px] text-gray-400 hidden md:inline">
             Patient: {scan.patientGender}, {scan.patientAge}y
           </span>
@@ -155,6 +265,74 @@ export default function DiagnosticViewer({ scan }: DiagnosticViewerProps) {
         </div>
       </div>
 
+      {/* Exam Mode Challenge HUD */}
+      {isExamMode && (
+        <div
+          data-agent-id="exam-mode-hud"
+          data-testid="exam-mode-hud"
+          className="px-3.5 py-2 bg-[#141923] border-b border-amber-500/40 flex flex-wrap items-center justify-between gap-2 text-xs"
+        >
+          {examEvaluation ? (
+            <div className="flex items-center gap-2.5 flex-wrap min-w-0">
+              <span
+                data-agent-id="exam-score-badge"
+                data-testid="exam-score-badge"
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-bold text-[11px] border ${
+                  examEvaluation.grade === "full"
+                    ? "bg-emerald-950/80 text-emerald-300 border-emerald-600/60"
+                    : examEvaluation.grade === "partial"
+                    ? "bg-amber-950/80 text-amber-300 border-amber-600/60"
+                    : "bg-red-950/80 text-red-300 border-red-600/60"
+                }`}
+              >
+                <Award className="w-3.5 h-3.5" />
+                <span>
+                  {examEvaluation.marksAwarded}/{examEvaluation.maxMarks} Marks ({examEvaluation.scorePercent}%)
+                </span>
+              </span>
+              <span className="px-2 py-0.5 rounded bg-[#0c121b] border border-[#223145] font-mono text-[10px] text-cyan-300">
+                IoU: {examEvaluation.iouPercent}%
+              </span>
+              <span className="text-[11px] text-gray-300 truncate max-w-xl">
+                {examEvaluation.feedback}
+              </span>
+            </div>
+          ) : (
+            <div className="flex items-center gap-2 text-[11px] text-amber-200">
+              <Target className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+              <span>
+                <strong>Spot-the-Pathology Challenge:</strong> Faculty ellipses &amp; arrows are hidden. Click or drag a bounding box over the suspected pathology to calculate IoU overlap.
+              </span>
+            </div>
+          )}
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            {examEvaluation && (
+              <button
+                type="button"
+                data-agent-id="exam-toggle-heatmap-btn"
+                data-testid="exam-toggle-heatmap-btn"
+                onClick={() => setRevealGroundTruth((prev) => !prev)}
+                className="px-2 py-1 rounded bg-[#182332] hover:bg-[#223145] text-cyan-300 border border-[#283a52] text-[11px] font-medium flex items-center gap-1"
+              >
+                {revealGroundTruth ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
+                <span>{revealGroundTruth ? "Hide Heatmap" : "Reveal Heatmap"}</span>
+              </button>
+            )}
+            <button
+              type="button"
+              data-agent-id="exam-try-again-btn"
+              data-testid="exam-try-again-btn"
+              onClick={resetExamAttempt}
+              className="px-2 py-1 rounded bg-amber-600/20 hover:bg-amber-600/30 text-amber-200 border border-amber-500/40 text-[11px] font-medium flex items-center gap-1"
+            >
+              <RotateCcw className="w-3 h-3" />
+              <span>Try Again</span>
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Main Image Stage */}
       <div
         ref={stageRef}
@@ -163,7 +341,7 @@ export default function DiagnosticViewer({ scan }: DiagnosticViewerProps) {
         onMouseUp={handleMouseUp}
         onMouseLeave={handleMouseUp}
         className={`relative flex-1 w-full h-full min-h-[460px] sm:min-h-[520px] bg-black overflow-hidden select-none flex items-center justify-center ${
-          isRulerActive ? "cursor-crosshair" : isDragging ? "cursor-grabbing" : "cursor-grab"
+          isExamMode || isRulerActive ? "cursor-crosshair" : isDragging ? "cursor-grabbing" : "cursor-grab"
         }`}
       >
         {/* Modality Tag Overlay - Top Left */}
@@ -178,12 +356,15 @@ export default function DiagnosticViewer({ scan }: DiagnosticViewerProps) {
           <div className="px-2.5 py-1.5 rounded bg-black/60 backdrop-blur-md border border-gray-800 text-[10px] font-mono text-gray-300 leading-tight">
             <div className="text-white font-medium">CASE: {scan.patientCase}</div>
             <div className="text-gray-400">{scan.bodyRegion}</div>
-            <div className="text-cyan-400 font-semibold">{scan.finding}</div>
+            <div className="text-cyan-400 font-semibold">
+              {isExamMode && !revealGroundTruth ? "FINDING HIDDEN (EXAM MODE)" : scan.finding}
+            </div>
           </div>
         </div>
 
         {/* Scan Image Container with Transformations - Automatically fills the middle box */}
         <div
+          ref={innerStageRef}
           className="relative w-full h-full transition-transform duration-75 ease-out flex items-center justify-center overflow-hidden"
           style={{
             transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
@@ -200,14 +381,59 @@ export default function DiagnosticViewer({ scan }: DiagnosticViewerProps) {
             draggable={false}
           />
 
-          {/* Diagnostic Overlay Annotations */}
-          {showOverlay && (
+          {/* Diagnostic Overlay Annotations, Pathology Heatmap & Student Bounding Boxes */}
+          {(showFacultyVectors || isExamMode || isRulerActive) && (
             <svg
               className="absolute inset-0 w-full h-full pointer-events-none z-10"
               viewBox="0 0 100 100"
               preserveAspectRatio="none"
             >
-              {scan.annotations.map((ann) => {
+              <defs>
+                <marker
+                  id="arrowhead"
+                  markerWidth="4"
+                  markerHeight="4"
+                  refX="3"
+                  refY="2"
+                  orient="auto"
+                >
+                  <polygon points="0 0, 4 2, 0 4" fill="#38bdf8" />
+                </marker>
+                <radialGradient id="pathologyHeatmapGradient" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stopColor="#ef4444" stopOpacity="0.62" />
+                  <stop offset="45%" stopColor="#f59e0b" stopOpacity="0.38" />
+                  <stop offset="80%" stopColor="#22d3ee" stopOpacity="0.16" />
+                  <stop offset="100%" stopColor="#22d3ee" stopOpacity="0" />
+                </radialGradient>
+              </defs>
+
+              {/* Thermal Pathology Heatmap in Exam Mode when ground truth is revealed */}
+              {isExamMode &&
+                revealGroundTruth &&
+                groundTruthTargets.map((target) => (
+                  <g key={`heatmap-${target.id}`}>
+                    <ellipse
+                      cx={target.centerX}
+                      cy={target.centerY}
+                      rx={Math.max(8, target.rx * 1.25)}
+                      ry={Math.max(8, target.ry * 1.25)}
+                      fill="url(#pathologyHeatmapGradient)"
+                    />
+                    <rect
+                      x={target.box.xMin}
+                      y={target.box.yMin}
+                      width={Math.max(1, target.box.xMax - target.box.xMin)}
+                      height={Math.max(1, target.box.yMax - target.box.yMin)}
+                      fill="none"
+                      stroke="#22d3ee"
+                      strokeWidth="0.55"
+                      strokeDasharray="1.5 1"
+                    />
+                  </g>
+                ))}
+
+              {showFacultyVectors &&
+                scan.annotations.map((ann) => {
                 if (ann.type === "ellipse") {
                   return (
                     <g key={ann.id}>
@@ -295,22 +521,47 @@ export default function DiagnosticViewer({ scan }: DiagnosticViewerProps) {
                 return null;
               })}
 
-              {/* Marker def for arrows */}
-              <defs>
-                <marker
-                  id="arrowhead"
-                  markerWidth="4"
-                  markerHeight="4"
-                  refX="3"
-                  refY="2"
-                  orient="auto"
-                >
-                  <polygon points="0 0, 4 2, 0 4" fill="#38bdf8" />
-                </marker>
-              </defs>
+              {/* Active Student Bounding Box Draft in Exam Mode */}
+              {isExamMode && isDrawingBox && boxDraft.start && boxDraft.current && (
+                <rect
+                  x={Math.min(boxDraft.start.x, boxDraft.current.x)}
+                  y={Math.min(boxDraft.start.y, boxDraft.current.y)}
+                  width={Math.max(1.5, Math.abs(boxDraft.current.x - boxDraft.start.x))}
+                  height={Math.max(1.5, Math.abs(boxDraft.current.y - boxDraft.start.y))}
+                  fill="rgba(251, 191, 36, 0.18)"
+                  stroke="#fbbf24"
+                  strokeWidth="0.7"
+                  strokeDasharray="1.5 1"
+                />
+              )}
+
+              {/* Evaluated Student Bounding Box */}
+              {isExamMode && examEvaluation && (
+                <rect
+                  x={examEvaluation.studentBox.xMin}
+                  y={examEvaluation.studentBox.yMin}
+                  width={Math.max(1, examEvaluation.studentBox.xMax - examEvaluation.studentBox.xMin)}
+                  height={Math.max(1, examEvaluation.studentBox.yMax - examEvaluation.studentBox.yMin)}
+                  fill={
+                    examEvaluation.grade === "full"
+                      ? "rgba(16, 185, 129, 0.18)"
+                      : examEvaluation.grade === "partial"
+                      ? "rgba(245, 158, 11, 0.18)"
+                      : "rgba(239, 68, 68, 0.18)"
+                  }
+                  stroke={
+                    examEvaluation.grade === "full"
+                      ? "#10b981"
+                      : examEvaluation.grade === "partial"
+                      ? "#f59e0b"
+                      : "#ef4444"
+                  }
+                  strokeWidth="0.75"
+                />
+              )}
 
               {/* Active Interactive Caliper / Ruler */}
-              {isRulerActive && customRuler.start && customRuler.current && (
+              {!isExamMode && isRulerActive && customRuler.start && customRuler.current && (
                 <g>
                   <line
                     x1={customRuler.start.x}
@@ -329,7 +580,7 @@ export default function DiagnosticViewer({ scan }: DiagnosticViewerProps) {
           )}
 
           {/* Diagnostic Label text overlay - matches screenshot text position */}
-          {showAnnotations && labelMain && (
+          {showFacultyLabels && labelMain && (
             <div className="absolute bottom-[8%] left-[36%] z-20 pointer-events-none">
               <div className="flex flex-col items-center">
                 <span className="text-white text-xs sm:text-sm font-semibold tracking-wide drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)] bg-black/40 px-2.5 py-0.5 rounded backdrop-blur-xs">
@@ -450,6 +701,24 @@ export default function DiagnosticViewer({ scan }: DiagnosticViewerProps) {
           >
             <ContrastIcon className="w-3.5 h-3.5 text-gray-300" />
             <span>Invert</span>
+          </button>
+
+          {/* Exam Mode Toggle in Toolbar */}
+          <button
+            type="button"
+            data-agent-id="exam-mode-toggle-btn"
+            data-testid="exam-mode-toggle-btn"
+            aria-label="Toggle Spot-the-Pathology Exam Mode"
+            onClick={toggleExamMode}
+            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded text-xs font-medium border transition-colors ${
+              isExamMode
+                ? "bg-amber-600/30 text-amber-200 border-amber-500/60 shadow-sm"
+                : "bg-[#182332] text-gray-300 hover:text-white border-[#223145] hover:bg-[#223145]"
+            }`}
+            title="Spot-the-Pathology Heatmap Challenge (IoU Grading)"
+          >
+            <Target className="w-3.5 h-3.5 text-amber-400" />
+            <span>Exam Mode</span>
           </button>
 
           {/* Annotations Toggle */}

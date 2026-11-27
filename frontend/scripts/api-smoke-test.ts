@@ -76,6 +76,7 @@ async function main() {
   const money = await import("../src/lib/money");
   const fx = await import("../src/server/fx");
   const { env } = await import("../src/server/env");
+  const pathology = await import("../src/lib/pathologyChallenge");
 
   async function call(
     mod: RouteModule,
@@ -667,6 +668,29 @@ async function main() {
     form.append("file", new Blob(["not-an-image"], { type: "image/png" }), "bad.png");
     const res = await call(routes.scanIntake, "POST", "/api/ai/scan-intake", { form });
     assert.equal(res.status, 400);
+  });
+
+  console.log("Spot-the-Pathology Heatmap Challenges (IoU)");
+  await check("awards full, partial, and zero marks based on IoU overlap", async () => {
+    const targets = pathology.extractGroundTruthTargets({
+      finding: "RML Consolidation",
+      annotations: [{ id: "ann-1", type: "ellipse", x: 58, y: 68, width: 28, height: 22, label: "Lower Lobe Opacity" }],
+    });
+    const exactClick = pathology.normalizeStudentSelection({ x: 58, y: 68 }, { x: 58, y: 68 }, { width: 28, height: 22 });
+    const full = pathology.evaluatePathologyChallenge(exactClick, targets);
+    assert.equal(full.grade, "full");
+    assert.equal(full.marksAwarded, 10);
+    assert.equal(full.iou, 1);
+
+    const partialBox = pathology.normalizeStudentSelection({ x: 40, y: 55 }, { x: 60, y: 75 });
+    const partial = pathology.evaluatePathologyChallenge(partialBox, targets);
+    assert.equal(partial.grade, "partial");
+    assert.ok(partial.marksAwarded > 0 && partial.marksAwarded < 10);
+
+    const missBox = pathology.normalizeStudentSelection({ x: 5, y: 5 }, { x: 18, y: 18 });
+    const miss = pathology.evaluatePathologyChallenge(missBox, targets);
+    assert.equal(miss.grade, "none");
+    assert.equal(miss.marksAwarded, 0);
   });
 
   console.log(`\nAll ${passed} checks passed.`);

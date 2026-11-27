@@ -151,3 +151,10 @@ Not Affected:
   POST /api/ai/scan-intake (frontend/src/server/scanIntakeAgent.ts) with sharp
   image format validation, size caps, and zero persistence prior to user upload
   confirmation.
+- 2026-11-28 (Update 6): Created about.md summarizing platform capabilities
+  (documentation only; no code, secret, or endpoint changes; Not Affected by
+  Annex A technical controls).
+- 2026-11-28 (Update 7): Added Spot-the-Pathology Heatmap Challenges in
+  DiagnosticViewer.tsx and pathologyChallenge.ts (100% client-side deterministic
+  IoU calculation over existing de-identified scan annotations; no new PII or
+  external network transmissions).

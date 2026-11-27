@@ -238,6 +238,21 @@ Imaging Modalities Catalog: 258 Imaging Modalities (frontend/src/lib/imagingModa
 
 ---
 
+### Domain 10: Spot-the-Pathology Heatmap Challenges (`pathologyChallenge.ts`)
+
+```
+Channel: UI (DiagnosticViewer Exam Mode)
+Scoring: Deterministic Intersection-over-Union (IoU) in 0..100% normalized coordinates
+Rubric: IoU >= 0.50 -> 10/10 (Full); >= 0.35 -> 8/10; >= 0.15 -> 5/10; >= 0.01 -> 2/10; < 0.01 -> 0/10
+```
+
+| Field Name | Type | Boundary & Invariant Constraints | Target Storage |
+| :--- | :--- | :--- | :--- |
+| `studentBox` | `NormalizedBox` | `xMin, yMin, xMax, yMax` clamped `0.0..100.0`; single clicks expand to target size centered on click. | Ephemeral client state |
+| `iou` / `marksAwarded` | `Float` / `Integer` | `iou` in `0..1`; `marksAwarded` integer `0..10` against faculty `annotations` ground-truth targets. | Ephemeral client state |
+
+---
+
 ## 3. Regulatory Compliance & Data Governance Matrix
 
 | Framework | Governing Body | Platform Implementation & Technical Safeguards |

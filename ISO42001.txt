@@ -115,3 +115,9 @@ NON-AI FEATURES (EXPLICIT NOT AFFECTED JUSTIFICATION)
   human-in-the-loop (HITL) clinician review/edit of the AI Physician draft
   description prior to upload confirmation, strict Zod .strict() validation,
   and deterministic fallback. Expanded BODY_REGIONS_CATALOG to 325 items.
+- 2026-11-28 (Update 6): Created about.md documenting platform capabilities,
+  AI agents, and educational scope (documentation only; Not AI-Affected).
+- 2026-11-28 (Update 7): Added Spot-the-Pathology Heatmap Challenges
+  (pathologyChallenge.ts, DiagnosticViewer.tsx) using deterministic mathematical
+  Intersection-over-Union (IoU) scoring against faculty ground-truth coordinates
+  (transparent rule-based grading; Not AI-Affected).
